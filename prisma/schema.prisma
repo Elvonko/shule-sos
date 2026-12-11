@@ -1,0 +1,701 @@
+// Shule ERP — multi-tenant school management system.
+// SQLite is used for local development. Switch the provider and DATABASE_URL
+// to PostgreSQL for production; the models are written to be portable.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  name           String
+  motto          String?
+  logoUrl        String?
+  country        String   @default("KE")
+  currency       String   @default("KES")
+  timezone       String   @default("Africa/Nairobi")
+  schoolCategory String   @default("PRIVATE") // PUBLIC | PRIVATE
+  status         String   @default("active")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  memberships             Membership[]
+  sessions                Session[]
+  campuses                Campus[]
+  academicYears           AcademicYear[]
+  classes                 SchoolClass[]
+  students                Student[]
+  guardians               Guardian[]
+  feeItems                FeeItem[]
+  invoices                Invoice[]
+  payments                Payment[]
+  mpesaTransactions       MpesaTransaction[]
+  guardianInvites         GuardianInvite[]
+  messages                Message[]
+  messageReads            MessageRead[]
+  messageDeliveries       MessageDelivery[]
+  whatsappTemplates       WhatsAppTemplate[]
+  attendance              Attendance[]
+  capitationRates         CapitationRate[]
+  capitationDisbursements CapitationDisbursement[]
+  subjects                Subject[]
+  timetablePeriods        TimetablePeriod[]
+  timetableSlots          TimetableSlot[]
+  auditLogs               AuditLog[]
+
+  @@index([status])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  firstName    String
+  lastName     String
+  status       String   @default("active")
+  isSuperAdmin Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships                     Membership[]
+  sessions                        Session[]
+  payments                        Payment[]
+  mpesaMatches                    MpesaTransaction[]       @relation("MpesaMatcher")
+  guardianProfile                 Guardian?                @relation("GuardianAccount")
+  invitesSent                     GuardianInvite[]         @relation("InviteCreatedBy")
+  invitesAccepted                 GuardianInvite[]         @relation("InviteAcceptedBy")
+  messagesAuthored                Message[]                @relation("MessageAuthor")
+  messagesApproved                Message[]                @relation("MessageApprover")
+  messageReads                    MessageRead[]
+  attendanceRecorded              Attendance[]             @relation("AttendanceRecorder")
+  capitationRatesCreated          CapitationRate[]         @relation("CapitationRateCreatedBy")
+  capitationDisbursementsRecorded CapitationDisbursement[] @relation("CapitationDisbursementRecorder")
+  timetableSlotsTaught            TimetableSlot[]          @relation("TimetableTeacher")
+  blogPosts                       BlogPost[]               @relation("BlogAuthor")
+  blogImages                      BlogImage[]              @relation("BlogImageUploader")
+  auditLogs                       AuditLog[]
+}
+
+model Membership {
+  id        String   @id @default(cuid())
+  userId    String
+  tenantId  String
+  role      String
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tenantId])
+  @@index([tenantId, role])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  tenantId   String
+  expiresAt  DateTime
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tenantId])
+  @@index([expiresAt])
+}
+
+model Campus {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  address   String?
+  isMain    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  students Student[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model AcademicYear {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  startDate DateTime
+  endDate   DateTime
+  isCurrent Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  students                Student[]
+  feeItems                FeeItem[]
+  invoices                Invoice[]
+  capitationRates         CapitationRate[]
+  capitationDisbursements CapitationDisbursement[]
+  timetableSlots          TimetableSlot[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model SchoolClass {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  level     String?
+  createdAt DateTime @default(now())
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  students       Student[]
+  feeItems       FeeItem[]
+  messages       Message[]
+  attendance     Attendance[]
+  timetableSlots TimetableSlot[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model Student {
+  id             String    @id @default(cuid())
+  tenantId       String
+  admissionNo    String
+  firstName      String
+  middleName     String?
+  lastName       String
+  gender         String
+  dateOfBirth    DateTime?
+  status         String    @default("active")
+  admissionDate  DateTime  @default(now())
+  notes          String?
+  campusId       String?
+  schoolClassId  String?
+  academicYearId String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  campus       Campus?           @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  schoolClass  SchoolClass?      @relation(fields: [schoolClassId], references: [id], onDelete: SetNull)
+  academicYear AcademicYear?     @relation(fields: [academicYearId], references: [id], onDelete: SetNull)
+  guardians    StudentGuardian[]
+  invoices     Invoice[]
+  payments     Payment[]
+  messages     Message[]
+  attendance   Attendance[]
+
+  @@unique([tenantId, admissionNo])
+  @@index([tenantId, lastName, firstName])
+  @@index([tenantId, status])
+  @@index([tenantId, schoolClassId])
+}
+
+model Guardian {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  firstName          String
+  lastName           String
+  phone              String
+  email              String?
+  nationalId         String?
+  address            String?
+  occupation         String?
+  userId             String?   @unique
+  // Per-channel opt-out. The portal copy is never suppressed; these only stop
+  // the optional SMS and WhatsApp copies.
+  smsOptOut          Boolean   @default(false)
+  whatsappOptOut     Boolean   @default(false)
+  messagingUpdatedAt DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  students   StudentGuardian[]
+  user       User?             @relation("GuardianAccount", fields: [userId], references: [id], onDelete: SetNull)
+  invites    GuardianInvite[]
+  deliveries MessageDelivery[]
+
+  @@unique([tenantId, phone])
+  @@index([tenantId, lastName, firstName])
+}
+
+model StudentGuardian {
+  id           String   @id @default(cuid())
+  studentId    String
+  guardianId   String
+  relationship String
+  isPrimary    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  student  Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  guardian Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, guardianId])
+  @@index([guardianId])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  tenantId    String?
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  summary     String
+  metadata    String?
+  ip          String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  actor  User?   @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([actorUserId])
+  @@index([action])
+}
+
+model FeeItem {
+  id             String   @id @default(cuid())
+  tenantId       String
+  name           String
+  amountCents    Int
+  currency       String   @default("KES")
+  academicYearId String?
+  schoolClassId  String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id], onDelete: SetNull)
+  schoolClass  SchoolClass?  @relation(fields: [schoolClassId], references: [id], onDelete: SetNull)
+  invoiceLines InvoiceLine[]
+
+  @@unique([tenantId, name, academicYearId, schoolClassId])
+  @@index([tenantId, active])
+}
+
+model Invoice {
+  id             String    @id @default(cuid())
+  tenantId       String
+  studentId      String
+  academicYearId String?
+  invoiceNo      String
+  status         String    @default("ISSUED")
+  totalCents     Int
+  paidCents      Int       @default(0)
+  currency       String    @default("KES")
+  dueDate        DateTime?
+  issuedAt       DateTime  @default(now())
+  notes          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student      Student       @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id], onDelete: SetNull)
+  lines        InvoiceLine[]
+  payments     Payment[]
+
+  @@unique([tenantId, invoiceNo])
+  @@index([tenantId, studentId])
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+}
+
+model InvoiceLine {
+  id          String  @id @default(cuid())
+  invoiceId   String
+  feeItemId   String?
+  description String
+  quantity    Int     @default(1)
+  amountCents Int
+
+  invoice Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  feeItem FeeItem? @relation(fields: [feeItemId], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId])
+}
+
+model Payment {
+  id               String   @id @default(cuid())
+  tenantId         String
+  studentId        String
+  invoiceId        String?
+  receiptNo        String
+  amountCents      Int
+  currency         String   @default("KES")
+  method           String
+  reference        String?
+  paidAt           DateTime @default(now())
+  notes            String?
+  receivedByUserId String?
+  createdAt        DateTime @default(now())
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student          Student           @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  invoice          Invoice?          @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  receivedBy       User?             @relation(fields: [receivedByUserId], references: [id], onDelete: SetNull)
+  mpesaTransaction MpesaTransaction?
+
+  @@unique([tenantId, receiptNo])
+  @@index([tenantId, studentId])
+  @@index([tenantId, paidAt])
+  @@index([invoiceId])
+}
+
+model MpesaTransaction {
+  id               String    @id @default(cuid())
+  tenantId         String
+  transId          String
+  amountCents      Int
+  currency         String    @default("KES")
+  accountReference String?
+  msisdn           String?
+  transTime        String?
+  status           String    @default("UNMATCHED")
+  matchNote        String?
+  ignoreReason     String?
+  paymentId        String?   @unique
+  matchedByUserId  String?
+  matchedAt        DateTime?
+  rawPayload       String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payment   Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  matchedBy User?    @relation("MpesaMatcher", fields: [matchedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, transId])
+  @@index([tenantId, status, createdAt])
+}
+
+model CapitationRate {
+  id                    String   @id @default(cuid())
+  tenantId              String
+  academicYearId        String
+  level                 String // PP1 | PP2 | PRIMARY | JSS | SECONDARY
+  amountCentsPerLearner Int
+  currency              String   @default("KES")
+  active                Boolean  @default(true)
+  notes                 String?
+  createdByUserId       String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  createdBy    User?        @relation("CapitationRateCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, academicYearId, level])
+  @@index([tenantId, active])
+  @@index([tenantId, academicYearId])
+}
+
+model CapitationDisbursement {
+  id               String   @id @default(cuid())
+  tenantId         String
+  academicYearId   String
+  level            String
+  term             String?
+  amountCents      Int
+  currency         String   @default("KES")
+  reference        String
+  receivedAt       DateTime
+  source           String   @default("MOE_CAPITATION")
+  notes            String?
+  recordedByUserId String?
+  createdAt        DateTime @default(now())
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  recordedBy   User?        @relation("CapitationDisbursementRecorder", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, reference])
+  @@index([tenantId, academicYearId])
+  @@index([tenantId, receivedAt])
+}
+
+model Subject {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  code      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  slots  TimetableSlot[]
+
+  @@unique([tenantId, name])
+  @@unique([tenantId, code])
+  @@index([tenantId])
+}
+
+model TimetablePeriod {
+  id          String   @id @default(cuid())
+  tenantId    String
+  name        String
+  startMinute Int
+  endMinute   Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  slots  TimetableSlot[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId, startMinute])
+}
+
+model TimetableSlot {
+  id                String   @id @default(cuid())
+  tenantId          String
+  academicYearId    String
+  schoolClassId     String
+  subjectId         String
+  timetablePeriodId String
+  teacherUserId     String?
+  dayOfWeek         Int // 1 = Monday … 5 = Friday
+  room              String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicYear    AcademicYear    @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  schoolClass     SchoolClass     @relation(fields: [schoolClassId], references: [id], onDelete: Cascade)
+  subject         Subject         @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  timetablePeriod TimetablePeriod @relation(fields: [timetablePeriodId], references: [id], onDelete: Restrict)
+  teacher         User?           @relation("TimetableTeacher", fields: [teacherUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, academicYearId, schoolClassId, dayOfWeek, timetablePeriodId])
+  @@index([tenantId, academicYearId])
+  @@index([tenantId, academicYearId, teacherUserId, dayOfWeek])
+  @@index([tenantId, subjectId])
+}
+
+model GuardianInvite {
+  id              String    @id @default(cuid())
+  tenantId        String
+  guardianId      String
+  email           String
+  tokenHash       String    @unique
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  acceptedUserId  String?
+  revokedAt       DateTime?
+  invitedByUserId String?
+  createdAt       DateTime  @default(now())
+
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  guardian   Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+  invitedBy  User?    @relation("InviteCreatedBy", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  acceptedBy User?    @relation("InviteAcceptedBy", fields: [acceptedUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, guardianId])
+  @@index([tenantId, email])
+}
+
+/// Tenant-owned metadata for a WhatsApp template that was approved in the
+/// provider console. The app never submits templates for approval; it only
+/// stores the name, language, body variable labels and, for Twilio, ContentSid
+/// so an approved announcement can be sent outside the 24-hour service window.
+model WhatsAppTemplate {
+  id              String   @id @default(cuid())
+  tenantId        String
+  name            String
+  language        String   @default("en_US")
+  category        String   @default("UTILITY") // UTILITY | MARKETING | AUTHENTICATION
+  parameterLabels String   @default("[]") // JSON array of body variable labels
+  bodyPreview     String
+  contentSid      String? // Twilio ContentSid; Meta sends by name and language
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([tenantId, name, language])
+  @@index([tenantId, isActive])
+}
+
+model Message {
+  id                         String    @id @default(cuid())
+  tenantId                   String
+  title                      String
+  body                       String
+  audience                   String    @default("ALL") // ALL | CLASS | STUDENT
+  schoolClassId              String?
+  studentId                  String?
+  channels                   String    @default("PORTAL") // CSV: PORTAL,SMS,WHATSAPP
+  // Snapshot of the chosen WhatsApp template. Keeping the name, language and
+  // parameters on the message means later template edits cannot rewrite history.
+  whatsappTemplateId         String?
+  whatsappTemplateName       String?
+  whatsappTemplateLanguage   String?
+  whatsappTemplateContentSid String?
+  whatsappTemplateParams     String? // JSON array of body variable values
+  status                     String    @default("DRAFT") // DRAFT | PENDING | APPROVED | REJECTED
+  sentAt                     DateTime?
+  createdByUserId            String
+  submittedAt                DateTime?
+  approvedByUserId           String?
+  approvedAt                 DateTime?
+  rejectionReason            String?
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  author           User              @relation("MessageAuthor", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  approver         User?             @relation("MessageApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  schoolClass      SchoolClass?      @relation(fields: [schoolClassId], references: [id], onDelete: SetNull)
+  student          Student?          @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  whatsappTemplate WhatsAppTemplate? @relation(fields: [whatsappTemplateId], references: [id], onDelete: SetNull)
+  reads            MessageRead[]
+  deliveries       MessageDelivery[]
+
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, audience])
+  @@index([schoolClassId])
+  @@index([studentId])
+  @@index([whatsappTemplateId])
+}
+
+/// One outbound copy of an approved announcement for one guardian on one
+/// channel. The portal copy is not stored here: it is the Message itself.
+model MessageDelivery {
+  id                String    @id @default(cuid())
+  tenantId          String
+  messageId         String
+  guardianId        String
+  channel           String // SMS | WHATSAPP
+  phone             String // normalized E.164 number
+  status            String    @default("PENDING") // PENDING | SENT | DELIVERED | FAILED | SKIPPED
+  provider          String? // console | africastalking | twilio | meta
+  providerMessageId String?
+  error             String?
+  attempts          Int       @default(0)
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  message  Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  guardian Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, guardianId, channel])
+  @@index([tenantId, messageId, status])
+  @@index([tenantId, provider, providerMessageId])
+  @@index([tenantId, createdAt])
+}
+
+model MessageRead {
+  id        String   @id @default(cuid())
+  tenantId  String
+  messageId String
+  userId    String
+  readAt    DateTime @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([tenantId, userId])
+}
+
+model Attendance {
+  id               String   @id @default(cuid())
+  tenantId         String
+  studentId        String
+  schoolClassId    String
+  date             DateTime // UTC midnight of the school-local calendar date
+  status           String   @default("PRESENT") // PRESENT | ABSENT | LATE | EXCUSED
+  note             String?
+  recordedByUserId String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student     Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  schoolClass SchoolClass @relation(fields: [schoolClassId], references: [id], onDelete: Cascade)
+  recordedBy  User        @relation("AttendanceRecorder", fields: [recordedByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([studentId, date])
+  @@index([tenantId, date])
+  @@index([tenantId, schoolClassId, date])
+}
+
+/// Platform-level enquiries from the public marketing site. No tenant, no login.
+model MarketingLead {
+  id        String   @id @default(cuid())
+  firstName String
+  lastName  String
+  email     String
+  phone     String?
+  school    String?
+  learners  String?
+  message   String
+  source    String   @default("contact")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([email])
+}
+
+/// Platform blog for the public marketing site. Not tenant scoped: every school
+/// reads the same posts, and only the platform admin can write them.
+model BlogPost {
+  id            String    @id @default(cuid())
+  slug          String    @unique
+  title         String
+  excerpt       String
+  body          String
+  coverImageUrl String?
+  coverImageAlt String?
+  category      String    @default("Schools")
+  status        String    @default("DRAFT") // DRAFT | PUBLISHED
+  publishedAt   DateTime?
+  authorUserId  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  author User? @relation("BlogAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt])
+  @@index([category])
+}
+
+/// Uploaded blog artwork. Stored in the database so a post picture survives a
+/// build and works on any host, with no writable public directory. Served by
+/// /api/blog/images/[id] with a strict content type and immutable caching.
+model BlogImage {
+  id               String   @id @default(cuid())
+  mimeType         String
+  sizeBytes        Int
+  data             Bytes
+  uploadedByUserId String?
+  createdAt        DateTime @default(now())
+
+  uploadedBy User? @relation("BlogImageUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
