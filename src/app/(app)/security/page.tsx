@@ -18,7 +18,7 @@ const controls: Array<[string, string]> = [
   ["Tenant isolation", "Tenant is resolved from the host, never from the body. Every scoped query includes tenantId."],
   ["Authorization", "Role permissions are checked inside each server action, not just in the UI."],
   ["Audit trail", "Sign-in success/failure, student and guardian writes, with actor, IP and user agent."],
-  ["Input validation", "Zod schemas on every action; 1 MB server-action body limit."],
+  ["Input validation", "Zod schemas on every action; 2 MB server-action body limit."],
   ["Disclosure", "X-Powered-By disabled; database errors are replaced with safe messages."],
 ];
 

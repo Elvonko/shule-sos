@@ -28,7 +28,7 @@ export default async function AcceptInvitePage({
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-xl bg-emerald-600 text-lg font-bold text-white">
-            S
+            M
           </span>
           <div>
             <p className="font-semibold text-slate-900">{APP_NAME}</p>

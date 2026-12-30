@@ -325,42 +325,77 @@ type MpesaInvoiceCandidate = {
   currency: string;
 };
 
+type MpesaMatchPlan = {
+  studentId: string;
+  allocations: Array<{ invoiceId: string; amountCents: number }>;
+};
+
 async function resolveMpesaMatch(
+  tx: Prisma.TransactionClient,
   tenantId: string,
   input: NormalizedMpesaPayment,
-): Promise<MpesaInvoiceCandidate | null> {
+): Promise<MpesaMatchPlan | null> {
   const reference = input.accountReference?.trim();
   if (!reference) return null;
 
   // Some schools tell parents to use the invoice number; others use the
   // admission number. Try the invoice first, then the learner.
-  const invoice = await prisma.invoice.findFirst({
-    where: { tenantId, invoiceNo: reference },
+  const variants = Array.from(
+    new Set([
+      reference,
+      reference.toUpperCase(),
+      reference.replace(/\s+/g, "").toUpperCase(),
+    ]),
+  );
+  const invoice = await tx.invoice.findFirst({
+    where: { tenantId, invoiceNo: { in: variants } },
     select: { id: true, studentId: true, totalCents: true, paidCents: true, currency: true, status: true },
   });
   if (invoice) {
     if (invoice.status !== "ISSUED" && invoice.status !== "PARTIAL") return null;
-    return invoice.totalCents - invoice.paidCents >= input.amountCents ? invoice : null;
+    if (invoice.totalCents - invoice.paidCents < input.amountCents) return null;
+    return {
+      studentId: invoice.studentId,
+      allocations: [{ invoiceId: invoice.id, amountCents: input.amountCents }],
+    };
   }
 
-  const variants = Array.from(
-    new Set([reference, reference.toUpperCase(), reference.replace(/\s+/g, "").toUpperCase()]),
-  );
-  const student = await prisma.student.findFirst({
+  const student = await tx.student.findFirst({
     where: { tenantId, admissionNo: { in: variants } },
     select: { id: true },
   });
   if (!student) return null;
 
-  const invoices = await prisma.invoice.findMany({
+  const invoices = await tx.invoice.findMany({
     where: { tenantId, studentId: student.id, status: { in: ["ISSUED", "PARTIAL"] } },
     orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
     select: { id: true, studentId: true, totalCents: true, paidCents: true, currency: true },
   });
 
-  // Only auto-apply when a single invoice can absorb the whole amount. Splitting
-  // one receipt across several invoices is a manual decision.
-  return invoices.find((candidate) => candidate.totalCents - candidate.paidCents >= input.amountCents) ?? null;
+  // Prefer an exact single-invoice match. If the receipt is larger, allocate
+  // automatically across open invoices oldest-first.
+  const candidates = invoices.filter(
+    (candidate) => candidate.totalCents - candidate.paidCents >= input.amountCents,
+  );
+  if (candidates.length === 1) {
+    return {
+      studentId: student.id,
+      allocations: [{ invoiceId: candidates[0].id, amountCents: input.amountCents }],
+    };
+  }
+
+  let remainingCents = input.amountCents;
+  const allocations: Array<{ invoiceId: string; amountCents: number }> = [];
+  for (const candidate of invoices) {
+    if (remainingCents <= 0) break;
+    const balanceCents = candidate.totalCents - candidate.paidCents;
+    if (balanceCents <= 0) continue;
+    const amountCents = Math.min(balanceCents, remainingCents);
+    allocations.push({ invoiceId: candidate.id, amountCents });
+    remainingCents -= amountCents;
+  }
+  if (remainingCents !== 0) return null;
+  return { studentId: student.id, allocations };
 }
 
 export async function ingestMpesaTransaction(
@@ -368,57 +403,110 @@ export async function ingestMpesaTransaction(
   currency: string,
   input: NormalizedMpesaPayment,
 ) {
+  let reconciledInput = input;
+  if (input.checkoutRequestId) {
+    const stkRequest = await prisma.mpesaStkRequest.findUnique({
+      where: { checkoutRequestId: input.checkoutRequestId },
+      select: { tenantId: true, accountReference: true, amountCents: true },
+    });
+    if (stkRequest?.tenantId === tenantId) {
+      reconciledInput =
+        input.amountCents === stkRequest.amountCents
+          ? { ...input, accountReference: input.accountReference ?? stkRequest.accountReference }
+          : { ...input, accountReference: null };
+      await prisma.mpesaStkRequest.update({
+        where: { checkoutRequestId: input.checkoutRequestId },
+        data: {
+          status: input.amountCents === stkRequest.amountCents ? "COMPLETED" : "AMOUNT_MISMATCH",
+          rawResponse: input.rawPayload,
+        },
+      });
+    }
+  }
+
   let transaction;
   try {
     transaction = await prisma.mpesaTransaction.create({
       data: {
         tenantId,
-        transId: input.transId,
-        amountCents: input.amountCents,
+      transId: reconciledInput.transId,
+      amountCents: reconciledInput.amountCents,
         currency,
-        accountReference: input.accountReference,
-        msisdn: input.msisdn,
-        transTime: input.transTime,
-        rawPayload: input.rawPayload,
+      accountReference: reconciledInput.accountReference,
+      msisdn: reconciledInput.msisdn,
+      transTime: reconciledInput.transTime,
+      rawPayload: reconciledInput.rawPayload,
+      checkoutRequestId: reconciledInput.checkoutRequestId,
+      merchantRequestId: reconciledInput.merchantRequestId,
+      providerStatus: reconciledInput.providerStatus,
       },
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const existing = await prisma.mpesaTransaction.findUniqueOrThrow({
-        where: { tenantId_transId: { tenantId, transId: input.transId } },
+        where: { tenantId_transId: { tenantId, transId: reconciledInput.transId } },
       });
       return { transaction: existing, duplicate: true };
     }
     throw error;
   }
 
-  const candidate = await resolveMpesaMatch(tenantId, input);
-  if (!candidate) {
-    const updated = await prisma.mpesaTransaction.update({
-      where: { id: transaction.id },
-      data: {
-        matchNote: input.accountReference
-          ? "No single open invoice could absorb this amount."
-          : "No account reference; match this receipt manually.",
-      },
-    });
-    return { transaction: updated, duplicate: false };
-  }
-
   try {
     const matched = await prisma.$transaction(async (tx) => {
-      const payment = await applyPayment(tx, tenantId, null, {
-        studentId: candidate.studentId,
-        invoiceId: candidate.id,
-        amountCents: input.amountCents,
-        currency: candidate.currency,
-        method: "MPESA",
-        reference: input.transId,
-        notes: "Auto-matched from M-Pesa callback",
+      const current = await tx.mpesaTransaction.findFirst({
+        where: { id: transaction.id, tenantId },
       });
+      if (!current) throw new Error("M-Pesa transaction not found.");
+      if (current.status === "MATCHED") return current;
+
+      const plan = await resolveMpesaMatch(tx, tenantId, reconciledInput);
+      if (!plan) {
+        return tx.mpesaTransaction.update({
+          where: { id: transaction.id },
+          data: {
+            matchNote: reconciledInput.accountReference
+              ? "No safe open invoice allocation could absorb this amount."
+              : "No account reference; match this receipt manually.",
+            retryCount: { increment: 1 },
+            nextRetryAt: reconciledInput.accountReference ? new Date(Date.now() + 15 * 60_000) : null,
+          },
+        });
+      }
+
+      const payments: Payment[] = [];
+      for (const allocation of plan.allocations) {
+        const invoice = await tx.invoice.findFirst({
+          where: { id: allocation.invoiceId, tenantId },
+          select: { currency: true },
+        });
+        if (!invoice) throw new Error("Invoice not found.");
+        payments.push(await applyPayment(tx, tenantId, null, {
+          studentId: plan.studentId,
+          invoiceId: allocation.invoiceId,
+          amountCents: allocation.amountCents,
+          currency: invoice.currency,
+          method: "MPESA",
+          reference: reconciledInput.transId,
+          notes:
+            plan.allocations.length > 1
+              ? `Auto-matched split allocation from M-Pesa callback ${reconciledInput.transId}`
+              : "Auto-matched from M-Pesa callback",
+        }));
+      }
+      const payment = payments[0];
+      if (!payment) throw new Error("Could not create M-Pesa payment.");
       return tx.mpesaTransaction.update({
         where: { id: transaction.id },
-        data: { status: "MATCHED", paymentId: payment.id, matchedAt: new Date(), matchNote: null },
+        data: {
+          status: "MATCHED",
+          paymentId: payment.id,
+          matchedAt: new Date(),
+          matchNote: plan.allocations.length > 1
+            ? `Automatically split across ${plan.allocations.length} invoices`
+            : null,
+          processingError: null,
+          nextRetryAt: null,
+        },
       });
     });
     return { transaction: matched, duplicate: false };
@@ -426,7 +514,12 @@ export async function ingestMpesaTransaction(
     const note = error instanceof Error ? error.message.slice(0, 200) : "Auto-match failed.";
     const updated = await prisma.mpesaTransaction.update({
       where: { id: transaction.id },
-      data: { matchNote: note },
+      data: {
+        matchNote: note,
+        processingError: note,
+        retryCount: { increment: 1 },
+        nextRetryAt: new Date(Date.now() + 15 * 60_000),
+      },
     });
     return { transaction: updated, duplicate: false };
   }
@@ -543,6 +636,165 @@ export async function ignoreMpesaTransaction(
   });
   if (result.count === 0) throw new Error("This M-Pesa transaction can no longer be ignored.");
   return prisma.mpesaTransaction.findFirstOrThrow({ where: { id: transactionId, tenantId } });
+}
+
+export async function reverseMpesaTransaction(
+  tenantId: string,
+  actorUserId: string,
+  transactionId: string,
+  reason: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const mpesa = await tx.mpesaTransaction.findFirst({
+      where: { id: transactionId, tenantId },
+    });
+    if (!mpesa) throw new Error("M-Pesa transaction not found.");
+    if (mpesa.status !== "MATCHED") {
+      throw new Error("Only matched M-Pesa transactions can be reversed.");
+    }
+
+    const payments = await tx.payment.findMany({
+      where: { tenantId, reference: mpesa.transId, method: "MPESA" },
+      select: { id: true, amountCents: true, currency: true, invoiceId: true },
+    });
+    if (payments.length === 0) throw new Error("No M-Pesa payment is linked to this transaction.");
+
+    for (const payment of payments) {
+      const existing = await tx.paymentReversal.findUnique({
+        where: { paymentId: payment.id },
+      });
+      if (existing) continue;
+
+      await tx.paymentReversal.create({
+        data: {
+          tenantId,
+          paymentId: payment.id,
+          mpesaTransId: mpesa.transId,
+          amountCents: payment.amountCents,
+          currency: payment.currency,
+          reason,
+          reversedByUserId: actorUserId,
+        },
+      });
+
+      if (payment.invoiceId) {
+        const invoice = await tx.invoice.findFirst({
+          where: { id: payment.invoiceId, tenantId },
+          select: { id: true, paidCents: true, totalCents: true, status: true },
+        });
+        if (!invoice) throw new Error("Invoice not found.");
+        const paidCents = Math.max(0, invoice.paidCents - payment.amountCents);
+        await tx.invoice.update({
+          where: { id: invoice.id },
+          data: {
+            paidCents,
+            status: paidCents >= invoice.totalCents ? "PAID" : paidCents > 0 ? "PARTIAL" : "ISSUED",
+          },
+        });
+      }
+
+    }
+
+    return tx.mpesaTransaction.update({
+      where: { id: mpesa.id },
+      data: {
+        status: "REVERSED",
+        matchNote: null,
+        processingError: null,
+        ignoreReason: reason,
+        matchedAt: new Date(),
+      },
+    });
+  });
+}
+
+export async function retryDueMpesaMatches(limit = 100) {
+  const transactions = await prisma.mpesaTransaction.findMany({
+    where: {
+      status: "UNMATCHED",
+      nextRetryAt: { lte: new Date(), not: null },
+      retryCount: { lt: 10 },
+    },
+    orderBy: { nextRetryAt: "asc" },
+    take: limit,
+  });
+
+  let processed = 0;
+  let matched = 0;
+  for (const transaction of transactions) {
+    const input: NormalizedMpesaPayment = {
+      transId: transaction.transId,
+      amountCents: transaction.amountCents,
+      accountReference: transaction.accountReference,
+      msisdn: transaction.msisdn,
+      transTime: transaction.transTime,
+      rawPayload: transaction.rawPayload ?? "",
+      checkoutRequestId: transaction.checkoutRequestId,
+      merchantRequestId: transaction.merchantRequestId,
+      providerStatus: transaction.providerStatus ?? "COMPLETED",
+    };
+    try {
+      const result = await prisma.$transaction(async (tx) => {
+        const plan = await resolveMpesaMatch(tx, transaction.tenantId, input);
+        if (!plan) {
+          await tx.mpesaTransaction.update({
+            where: { id: transaction.id },
+            data: {
+              retryCount: { increment: 1 },
+              nextRetryAt: new Date(Date.now() + 15 * 60_000),
+              processingError: "No safe open invoice allocation could absorb this amount.",
+            },
+          });
+          return false;
+        }
+        const payments: Payment[] = [];
+        for (const allocation of plan.allocations) {
+          const invoice = await tx.invoice.findFirst({
+            where: { id: allocation.invoiceId, tenantId: transaction.tenantId },
+            select: { currency: true },
+          });
+          if (!invoice) throw new Error("Invoice not found.");
+          payments.push(await applyPayment(tx, transaction.tenantId, null, {
+            studentId: plan.studentId,
+            invoiceId: allocation.invoiceId,
+            amountCents: allocation.amountCents,
+            currency: invoice.currency,
+            method: "MPESA",
+            reference: transaction.transId,
+            notes: "Matched by M-Pesa reconciliation retry",
+          }));
+        }
+        await tx.mpesaTransaction.update({
+          where: { id: transaction.id },
+          data: {
+            status: "MATCHED",
+            paymentId: payments[0]?.id,
+            matchedAt: new Date(),
+            matchNote: plan.allocations.length > 1
+              ? `Automatically split across ${plan.allocations.length} invoices`
+              : null,
+            processingError: null,
+            nextRetryAt: null,
+          },
+        });
+        return true;
+      });
+      processed += 1;
+      if (result) matched += 1;
+    } catch (error) {
+      const note = error instanceof Error ? error.message.slice(0, 200) : "Retry failed.";
+      await prisma.mpesaTransaction.update({
+        where: { id: transaction.id },
+        data: {
+          retryCount: { increment: 1 },
+          nextRetryAt: new Date(Date.now() + 15 * 60_000),
+          processingError: note,
+        },
+      });
+      processed += 1;
+    }
+  }
+  return { processed, matched };
 }
 
 function formatCentsPlain(cents: number, currency: string): string {

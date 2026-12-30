@@ -1,4 +1,4 @@
-# Shule ERP
+# Macrobay ERP
 
 A multi-tenant school management SaaS built with Next.js and Prisma. It covers the
 core records a school needs — learners, guardians, classes, staff — a complete fees
@@ -48,7 +48,8 @@ All seeded users share the password `ChangeMe!2026` (override with `SEED_PASSWOR
 | `bursar@kianda.ac.ke` | Bursar (`BURSAR`) |
 | `teacher@kianda.ac.ke` | Teacher (`TEACHER`) |
 | `grace.wanjiru@example.com` | Parent (`PARENT`, linked to two learners) |
-| `super@shule.app` | Platform admin (`SUPER_ADMIN`) |
+| `admin@macrobay.app` | General platform administrator (`SUPER_ADMIN`) |
+| `super@macrobay.app` | Platform admin (`SUPER_ADMIN`) |
 
 The seed creates 16 learners, 12 guardians, 4 memberships, 13 fee items,
 14 invoices, 3 demo receipts, two weeks of weekday attendance, 7 subjects,
@@ -90,6 +91,8 @@ rejected messages so the portal and approval queue have data immediately.
 | `/security` | Security posture summary | session |
 | `/api/health` | Liveness | public |
 | `/api/students` | Tenant-scoped JSON list | `students:read` |
+| `/api/mpesa/reconcile` | M-Pesa statement import and due-match retry | shared callback secret |
+| `/api/mpesa/stk/status` | Daraja STK Push status query | shared callback secret |
 
 ## Marketing site
 
@@ -159,7 +162,7 @@ Publication rules:
   `<script>` in a post is shown as text, never executed.
 
 Seeded posts cover fees, attendance, timetables, tenant isolation and admissions.
-They are written by `super@shule.app`, who is the only seeded role holding
+They are written by `super@macrobay.app`, who is the only seeded role holding
 `blog:read`/`blog:write`.
 
 ### Images
@@ -604,6 +607,11 @@ scripts/             security-check, smoke, verify-flow, verify-fees, verify-mpe
 | `NEXT_PUBLIC_APP_NAME` | Brand name in the UI |
 | `NEXT_PUBLIC_SITE_URL` | Absolute origin used in the sitemap and robots file |
 | `MPESA_CALLBACK_SECRET` | Shared secret Daraja sends in `x-mpesa-secret` |
+| `MPESA_ENVIRONMENT` | Daraja environment: `sandbox` or `production` |
+| `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET` | Daraja OAuth credentials |
+| `MPESA_PASSKEY` | Daraja Lipa Na M-Pesa passkey |
+| `MPESA_SHORTCODE` | M-Pesa PayBill or BuyGoods short code |
+| `MPESA_STK_CALLBACK_URL` | Public HTTPS callback URL for STK Push results |
 | `SMS_PROVIDER` | `console` (development), `africastalking` or `twilio` |
 | `AFRICASTALKING_USERNAME`, `AFRICASTALKING_API_KEY`, `AFRICASTALKING_SENDER_ID` | Africa's Talking SMS credentials and optional sender id |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Twilio credentials shared by SMS and WhatsApp |
@@ -617,8 +625,9 @@ scripts/             security-check, smoke, verify-flow, verify-fees, verify-mpe
 
 - SQLite is for development; move to PostgreSQL and add migrations before production.
 - Rate limiting is per-process; use a shared store when running more than one instance.
-- M-Pesa callbacks and matching are implemented; STK push/PayBill link generation and
-  bank reconciliation are not.
+- M-Pesa C2B/STK callbacks, split allocation, retries and reversal handling are implemented.
+  Production statement imports use `/api/mpesa/reconcile`; a scheduled call or external
+  workflow must provide JSON/CSV and the shared callback secret.
 - Payment reversal/refund is not implemented; voiding a paid invoice is intentionally
   blocked until a reversal flow exists. A mis-matched receipt currently needs a
   reversal, so this is the next finance gap.

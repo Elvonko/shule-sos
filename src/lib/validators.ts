@@ -228,6 +228,67 @@ export const mpesaIgnoreSchema = z.object({
   reason: z.string().trim().min(3, "Give a short reason.").max(200),
 });
 
+export const mpesaReverseSchema = z.object({
+  transactionId: z.string().trim().min(1),
+  reason: z.string().trim().min(3, "Give a short reason.").max(200),
+});
+
+export const mpesaStkSchema = z.object({
+  studentId: z.string().trim().min(1, "Choose a student."),
+  invoiceId: z.string().trim().min(1, "Choose an invoice."),
+  phone: z.string().trim().regex(/^(?:\+?254|0)7\d{8}$|^(?:\+?254|0)1\d{8}$/),
+  amount: moneyAmount,
+});
+
+export const createSchoolSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/, "Use 2–40 lowercase letters, numbers or hyphens."),
+  motto: z.string().trim().max(180).optional().default(""),
+  country: z.string().trim().length(2).default("KE").transform((value) => value.toUpperCase()),
+  currency: z.string().trim().length(3).default("KES").transform((value) => value.toUpperCase()),
+  timezone: z.string().trim().min(3).max(80).default("Africa/Nairobi"),
+  schoolCategory: z.enum(["PUBLIC", "PRIVATE"]),
+  campusName: z.string().trim().max(120).optional().default(""),
+  academicYearName: z.string().trim().max(80).optional().default(""),
+  academicYearStart: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? new Date(`${value}T00:00:00Z`) : undefined))
+    .refine((value) => value === undefined || !Number.isNaN(value.getTime()), "Invalid start date."),
+  academicYearEnd: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? new Date(`${value}T00:00:00Z`) : undefined))
+    .refine((value) => value === undefined || !Number.isNaN(value.getTime()), "Invalid end date."),
+  adminEmail: z.email().max(254).transform((value) => value.toLowerCase()),
+  adminPassword: z.string().min(12).max(128),
+  adminFirstName: z.string().trim().min(1).max(80),
+  adminLastName: z.string().trim().min(1).max(80),
+}).refine(
+  (value) =>
+    !value.academicYearStart ||
+    !value.academicYearEnd ||
+    value.academicYearEnd > value.academicYearStart,
+  { message: "The academic year end must be after the start.", path: ["academicYearEnd"] },
+);
+
+export const schoolStatusSchema = z.object({
+  tenantId: z.string().trim().min(1),
+  status: z.enum(["active", "suspended"]),
+});
+
+export const schoolFeatureSchema = z.object({
+  tenantId: z.string().trim().min(1),
+  feature: z.enum(["students", "attendance", "timetable", "guardians", "fees", "capitation", "messages"]),
+  enabled: z.preprocess((value) => value === "1" || value === true, z.boolean()),
+});
+
 export const guardianInviteSchema = z.object({
   guardianId: z.string().trim().min(1),
   email: z.email("Enter a valid email address.").max(254).transform((v) => v.toLowerCase()),

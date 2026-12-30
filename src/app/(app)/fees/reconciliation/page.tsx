@@ -15,6 +15,8 @@ import { formatMoney } from "@/lib/money";
 import { FeeTabs } from "@/components/fee-tabs";
 import { AccessDenied } from "@/components/access-denied";
 import { MpesaReviewCard } from "./mpesa-review-card";
+import { MpesaStkForm } from "./mpesa-stk-form";
+import { MpesaReverseForm } from "./mpesa-reverse-form";
 
 export const metadata: Metadata = { title: "M-Pesa reconciliation" };
 
@@ -118,6 +120,10 @@ export default async function ReconciliationPage() {
         </p>
       </section>
 
+      {canReconcile ? (
+        <MpesaStkForm students={students} invoices={openInvoices} />
+      ) : null}
+
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">
@@ -196,6 +202,7 @@ export default async function ReconciliationPage() {
                   <th className="th">Matched</th>
                   <th className="th">By</th>
                   <th className="th text-right">Amount</th>
+                  <th className="th">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -230,6 +237,13 @@ export default async function ReconciliationPage() {
                     <td className="td text-right font-mono font-medium text-emerald-700">
                       {formatMoney(transaction.amountCents, transaction.currency)}
                     </td>
+                    {canReconcile ? (
+                      <td className="td">
+                        <MpesaReverseForm transactionId={transaction.id} />
+                      </td>
+                    ) : (
+                      <td className="td text-xs text-slate-400">View only</td>
+                    )}
                   </tr>
                 ))}
               </tbody>

@@ -10,9 +10,13 @@ import { getClientIp, getUserAgent } from "@/lib/request";
 import {
   ignoreMpesaTransaction,
   matchMpesaTransaction,
+  reverseMpesaTransaction,
 } from "@/lib/repositories/fees";
-import { mpesaIgnoreSchema, mpesaMatchSchema } from "@/lib/validators";
+import { mpesaIgnoreSchema, mpesaMatchSchema, mpesaReverseSchema } from "@/lib/validators";
+import { mpesaStkSchema } from "@/lib/validators";
 import type { FormState } from "@/lib/forms";
+import { initiateStkPush } from "@/lib/daraja";
+import { prisma } from "@/lib/db";
 
 function writeLimited(userId: string): boolean {
   return rateLimit(
@@ -35,6 +39,8 @@ function safeMessage(error: unknown, fallback: string): string {
       "M-Pesa transaction not found.",
       "This M-Pesa transaction is already matched.",
       "This M-Pesa transaction can no longer be ignored.",
+      "Only matched M-Pesa transactions can be reversed.",
+      "No M-Pesa payment is linked to this transaction.",
       "Student not found.",
       "Invoice not found.",
       "Invoice does not belong to this student.",
@@ -153,5 +159,129 @@ export async function ignoreMpesaAction(
     return { saved: true };
   } catch (error) {
     return { error: safeMessage(error, "Could not ignore the receipt. Try again.") };
+  }
+}
+
+export async function reverseMpesaAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const context = await requireSession();
+  if (!can(context.session.role, "payments:write")) {
+    return { error: "You do not have permission to reverse payments." };
+  }
+  if (!writeLimited(context.session.user.id)) {
+    return { error: "Too many changes in a short time. Wait a minute and try again." };
+  }
+
+  const parsed = mpesaReverseSchema.safeParse({
+    transactionId: formData.get("transactionId"),
+    reason: formData.get("reason"),
+  });
+  if (!parsed.success) return invalid(parsed.error);
+
+  try {
+    const transaction = await reverseMpesaTransaction(
+      context.tenant.id,
+      context.session.user.id,
+      parsed.data.transactionId,
+      parsed.data.reason,
+    );
+    await audit({
+      tenantId: context.tenant.id,
+      actorUserId: context.session.user.id,
+      action: "mpesa.reverse",
+      entityType: "MpesaTransaction",
+      entityId: transaction.id,
+      summary: `Reversed M-Pesa receipt ${transaction.transId}`,
+      metadata: { transId: transaction.transId, reason: parsed.data.reason },
+      ip: await getClientIp(),
+      userAgent: await getUserAgent(),
+    });
+    revalidatePath("/fees");
+    revalidatePath("/fees/reconciliation");
+    revalidatePath("/fees/invoices");
+    revalidatePath("/fees/payments");
+    revalidatePath("/dashboard");
+    return { saved: true };
+  } catch (error) {
+    return { error: safeMessage(error, "Could not reverse the receipt. Try again.") };
+  }
+}
+
+export async function initiateMpesaStkAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const context = await requireSession();
+  if (!can(context.session.role, "payments:write")) {
+    return { error: "You do not have permission to initiate M-Pesa payments." };
+  }
+  if (!writeLimited(context.session.user.id)) {
+    return { error: "Too many changes in a short time. Wait a minute and try again." };
+  }
+
+  const parsed = mpesaStkSchema.safeParse({
+    studentId: formData.get("studentId"),
+    invoiceId: formData.get("invoiceId"),
+    phone: formData.get("phone"),
+    amount: formData.get("amount"),
+  });
+  if (!parsed.success) return invalid(parsed.error);
+
+  const invoice = await prisma.invoice.findFirst({
+    where: { id: parsed.data.invoiceId, tenantId: context.tenant.id, studentId: parsed.data.studentId },
+  });
+  if (!invoice) return { error: "Invoice not found." };
+  if (invoice.status === "VOID" || invoice.status === "PAID") {
+    return { error: "This invoice cannot accept another payment." };
+  }
+  const balance = invoice.totalCents - invoice.paidCents;
+  if (parsed.data.amount > balance) {
+    return { error: `Payment exceeds the balance due (${balance / 100}).` };
+  }
+
+  const digits = parsed.data.phone.replace(/\D/g, "");
+  const phone = digits.startsWith("254") ? digits : `254${digits.replace(/^0/, "")}`;
+  try {
+    const result = await initiateStkPush({
+      phone,
+      amountCents: parsed.data.amount,
+      accountReference: invoice.invoiceNo,
+      description: `Fees ${invoice.invoiceNo}`,
+    });
+    await prisma.mpesaStkRequest.create({
+      data: {
+        tenantId: context.tenant.id,
+        studentId: parsed.data.studentId,
+        invoiceId: invoice.id,
+        checkoutRequestId: result.checkoutRequestId,
+        merchantRequestId: result.merchantRequestId,
+        amountCents: parsed.data.amount,
+        phone,
+        accountReference: invoice.invoiceNo,
+      },
+    });
+    await audit({
+      tenantId: context.tenant.id,
+      actorUserId: context.session.user.id,
+      action: "mpesa.stk_initiated",
+      entityType: "Invoice",
+      entityId: invoice.id,
+      summary: `Initiated M-Pesa STK Push for invoice ${invoice.invoiceNo}`,
+      metadata: {
+        studentId: parsed.data.studentId,
+        invoiceId: invoice.id,
+        amountCents: parsed.data.amount,
+        merchantRequestId: result.merchantRequestId,
+        checkoutRequestId: result.checkoutRequestId,
+      },
+      ip: await getClientIp(),
+      userAgent: await getUserAgent(),
+    });
+    return { saved: true };
+  } catch (error) {
+    console.error("[mpesa] STK initiation failed", error);
+    return { error: error instanceof Error ? error.message : "Could not initiate M-Pesa payment." };
   }
 }

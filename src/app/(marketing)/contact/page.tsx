@@ -13,21 +13,21 @@ const details = [
   {
     icon: Mail,
     label: "Email",
-    value: "hello@shule.app",
-    href: "mailto:hello@shule.app",
+    value: "elvinobongot@gmail.com",
+    href: "mailto:elvinobongot@gmail.com",
     hint: "Replies within one school day",
   },
   {
     icon: Phone,
     label: "Phone",
-    value: "+254 700 123 456",
-    href: "tel:+254700123456",
+    value: "+254 720 297 863",
+    href: "tel:+254720297863",
     hint: "Mon–Fri, 08:00–17:00 EAT",
   },
   {
     icon: MapPin,
     label: "Office",
-    value: "Westlands, Nairobi",
+    value: "Mwembe, Kisii",
     hint: "Visits by appointment",
   },
   {

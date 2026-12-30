@@ -481,7 +481,7 @@ async function main() {
       WHERE p.tenantId <> m.tenantId`;
     expect(Number(crossMpesaPayments[0]?.c ?? 0) === 0, "no M-Pesa receipt is matched to another tenant's payment");
 
-    const mpesaStatuses = new Set(["UNMATCHED", "MATCHED", "IGNORED"]);
+    const mpesaStatuses = new Set(["UNMATCHED", "MATCHED", "IGNORED", "REVERSED"]);
     const mpesaRows = await prisma.mpesaTransaction.findMany({ select: { status: true } });
     const badMpesa = mpesaRows.filter((row) => !mpesaStatuses.has(row.status));
     expect(badMpesa.length === 0, "every M-Pesa receipt uses a known status", `${badMpesa.length} unknown`);

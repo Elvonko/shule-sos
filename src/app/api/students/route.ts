@@ -3,11 +3,19 @@ import { getSession } from "@/lib/session";
 import { can } from "@/lib/rbac";
 import { listStudents } from "@/lib/repositories/students";
 import { studentListQuery } from "@/lib/validators";
+import { getSchoolFeatures } from "@/lib/repositories/platform";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const tenant = await getCurrentTenant();
+  const features = await getSchoolFeatures(tenant.id);
+  if (!features.students) {
+    return Response.json(
+      { error: "Learner management is disabled." },
+      { status: 404, headers: { "cache-control": "no-store" } },
+    );
+  }
   const session = await getSession(tenant.id);
 
   if (!session) {

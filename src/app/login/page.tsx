@@ -24,20 +24,20 @@ export default async function LoginPage({
       <section className="hidden flex-col justify-between bg-slate-900 p-10 text-slate-300 lg:flex">
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-xl bg-emerald-600 text-lg font-bold text-white">
-            S
+            M
           </span>
           <div>
             <p className="font-semibold text-white">{APP_NAME}</p>
-            <p className="text-xs text-slate-400">Multi-tenant school platform</p>
+            <p className="text-xs text-slate-400">Multi-domain school platform</p>
           </div>
         </div>
 
         <div className="max-w-md space-y-6">
           <h2 className="text-3xl font-semibold text-white">
-            Every learner, guardian and campus — in one scoped system.
+            Every learner, guardian and school — in one scoped system.
           </h2>
           <ul className="space-y-3 text-sm">
-            <li>Campus and tenant data is isolated at query level.</li>
+            <li>School department and school data is isolated at query level.</li>
             <li>Sessions are database-backed, hashed at rest and host-only.</li>
             <li>Every record change writes an audit entry.</li>
             <li>Strict CSP, HSTS and rate limits ship switched on.</li>
@@ -51,7 +51,7 @@ export default async function LoginPage({
         <div className="w-full max-w-md">
           <div className="mb-6 flex items-center gap-3 lg:hidden">
             <span className="grid size-10 place-items-center rounded-xl bg-emerald-600 text-lg font-bold text-white">
-              S
+              M
             </span>
             <p className="font-semibold">{tenant.name}</p>
           </div>
@@ -69,7 +69,7 @@ export default async function LoginPage({
             <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
               <p className="font-semibold">Development seed accounts</p>
               <p className="mt-1 font-mono">
-                admin@kianda.ac.ke · bursar@kianda.ac.ke · teacher@kianda.ac.ke
+                admin@kianda.ac.ke · admin@macrobay.app · bursar@kianda.ac.ke · teacher@kianda.ac.ke
               </p>
               <p className="mt-1">
                 Password: <span className="font-mono">{process.env.SEED_PASSWORD || "ChangeMe!2026"}</span>

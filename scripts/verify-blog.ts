@@ -51,7 +51,7 @@ async function main() {
   );
 
   const author = await prisma.user.findUnique({
-    where: { email: "super@shule.app" },
+    where: { email: "super@macrobay.app" },
     select: { id: true },
   });
 

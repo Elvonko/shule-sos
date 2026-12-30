@@ -6,6 +6,7 @@ import { can } from "@/lib/rbac";
 import { listStudents } from "@/lib/repositories/students";
 import { studentListQuery } from "@/lib/validators";
 import { statusStyle, titleCase } from "@/lib/format";
+import { StudentCsvImport } from "@/components/student-csv-import";
 
 export const metadata: Metadata = { title: "Students" };
 
@@ -37,6 +38,8 @@ export default async function StudentsPage({
           </Link>
         ) : null}
       </div>
+
+      {canWrite ? <StudentCsvImport /> : null}
 
       <form className="card card-pad flex flex-col gap-3 sm:flex-row" method="get">
         <label className="sr-only" htmlFor="q">Search students</label>

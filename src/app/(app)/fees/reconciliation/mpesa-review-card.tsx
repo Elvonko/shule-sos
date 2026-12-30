@@ -181,7 +181,7 @@ export function MpesaReviewCard({
             {matching ? "Applying…" : "Match and apply"}
           </button>
           <p className="hint">
-            The full receipt amount is applied to one invoice; partial splitting is not automatic.
+            The full receipt is applied once; automatic split allocations use the learner's oldest open invoices.
           </p>
         </form>
       )}

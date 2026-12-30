@@ -35,25 +35,25 @@ export function SiteFooter() {
           <div>
             <div className="flex items-center gap-2.5">
               <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-800 text-base font-bold text-white">
-                S
+                M
               </span>
               <span className="leading-tight">
                 <span className="block text-sm font-semibold tracking-tight text-slate-900">
                   {APP_NAME}
                 </span>
                 <span className="block text-[11px] font-medium tracking-wide text-slate-500 uppercase">
-                  School operating system
+                  School Management ERP
                 </span>
               </span>
             </div>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-600">
-              One secure, Schoo Management System for admissions, fees, attendance, timetables and
+              One secure, School Management System for admissions, fees, attendance, timetables and
               the parent portal. Built for schools.
             </p>
             <div className="mt-5 space-y-2 text-sm text-slate-600">
-              <a href="mailto:hello@shule.app" className="flex items-center gap-2 hover:text-emerald-800">
+              <a href="mailto:hello@macrobay.app" className="flex items-center gap-2 hover:text-emerald-800">
                 <Mail className="size-4 text-slate-400" aria-hidden />
-                hello@shule.app
+                hello@macrobay.app
               </a>
               <a href="tel:+254700123456" className="flex items-center gap-2 hover:text-emerald-800">
                 <Phone className="size-4 text-slate-400" aria-hidden />
@@ -98,9 +98,9 @@ export function SiteFooter() {
           <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span>Schools-isolated by design</span>
             <span className="hidden size-1 rounded-full bg-slate-300 sm:block" />
-            <span>M-Pesa ready</span>
+            <span>it is M-Pesa ready</span>
             <span className="hidden size-1 rounded-full bg-slate-300 sm:block" />
-            <span>Every change audited</span>
+            <span>Every change is audited</span>
           </p>
         </div>
       </Container>

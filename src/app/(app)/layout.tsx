@@ -5,19 +5,21 @@ import { Nav } from "@/components/nav";
 import { ROLE_LABELS, permissionsFor } from "@/lib/rbac";
 import { APP_DOMAIN } from "@/lib/brand";
 import { signOutAction } from "./actions";
+import { getSchoolFeatures } from "@/lib/repositories/platform";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { tenant, session } = await requireSession();
   // Parents get the portal shell, never the staff workspace.
   if (session.role === "PARENT") redirect("/portal");
   const permissions = permissionsFor(session.role);
+  const features = await getSchoolFeatures(tenant.id);
 
   return (
     <div className="min-h-dvh md:flex">
       <aside className="bg-slate-900 md:w-64 md:shrink-0">
         <div className="flex items-center gap-3 px-5 py-4">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-600 font-bold text-white">
-            S
+            M
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-white">{tenant.name}</p>
@@ -26,7 +28,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </p>
           </div>
         </div>
-        <Nav permissions={permissions} />
+        <Nav
+          permissions={permissions}
+          isSuperAdmin={session.user.isSuperAdmin}
+          features={features}
+        />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">

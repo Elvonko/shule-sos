@@ -52,9 +52,10 @@ async function main() {
   const stamp = Date.now().toString(36).toUpperCase();
   const matchedId = `VERIFY-MATCH-${stamp}`;
   const unmatchedId = `VERIFY-OPEN-${stamp}`;
+  const exceededId = `VERIFY-EXCEEDED-${stamp}`;
   const stkId = `VERIFY-STK-${stamp}`;
   const failedId = `VERIFY-FAIL-${stamp}`;
-  const allIds = [matchedId, unmatchedId, stkId, failedId];
+  const allIds = [matchedId, unmatchedId, exceededId, stkId, failedId];
   const createdPaymentIds: string[] = [];
 
   try {
@@ -120,8 +121,12 @@ async function main() {
     });
     check("invoice balance is reduced", paidAfterMatch.paidCents === invoice.paidCents + 100);
 
-    const duplicate = await post(c2b);
-    check("duplicate callback is accepted with 200", duplicate.status === 200, `status ${duplicate.status}`);
+    const concurrentDuplicates = await Promise.all([post(c2b), post(c2b)]);
+    check(
+      "concurrent duplicate callbacks are accepted with 200",
+      concurrentDuplicates.every((response) => response.status === 200),
+      concurrentDuplicates.map((response) => response.status).join(", "),
+    );
     const duplicateCount = await prisma.mpesaTransaction.count({
       where: { tenantId: tenant.id, transId: matchedId },
     });
@@ -135,6 +140,20 @@ async function main() {
       select: { paidCents: true },
     });
     check("duplicate callback does not move the balance", paidAfterDuplicate.paidCents === invoice.paidCents + 100);
+
+    const exceeded = await post({
+      TransID: exceededId,
+      TransAmount: "999999.00",
+      BillRefNumber: invoice.invoiceNo,
+      MSISDN: "254700000003",
+      TransTime: "20260112121500",
+    });
+    check("over-balance callback is accepted and queued", exceeded.status === 200, `status ${exceeded.status}`);
+    const exceededRow = await prisma.mpesaTransaction.findUnique({
+      where: { tenantId_transId: { tenantId: tenant.id, transId: exceededId } },
+    });
+    check("over-balance callback is not auto-matched", exceededRow?.status === "UNMATCHED", exceededRow?.status);
+    check("over-balance callback has no payment", exceededRow?.paymentId === null);
 
     const unmatched = await post({
       TransID: unmatchedId,

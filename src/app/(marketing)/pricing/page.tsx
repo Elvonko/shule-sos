@@ -18,10 +18,10 @@ export const metadata: Metadata = {
 
 const packs = [
   {
-    name: "Fees Office",
-    price: "KES 40",
+    name: "Finance",
+    price: "KES 60",
     unit: "per learner / term",
-    blurb: "For schools that need the money side under control first.",
+    blurb: "For schools that need the finance side under control first.",
     features: [
       "Learner and guardian records",
       "Fee items and term invoices",
@@ -34,7 +34,7 @@ const packs = [
   },
   {
     name: "Classroom",
-    price: "KES 50",
+    price: "KES 80",
     unit: "per learner / term",
     blurb: "For schools focused on the register and the timetable.",
     features: [
@@ -49,7 +49,7 @@ const packs = [
   },
   {
     name: "Complete",
-    price: "KES 80",
+    price: "KES 100",
     unit: "per learner / term",
     blurb: "The whole office, the classroom and the parent portal.",
     features: [
@@ -80,14 +80,14 @@ const packs = [
 ] as const;
 
 const comparison = [
-  { module: "Learner records", packs: [true, true, true, true] },
+  { module: "Admission and Learner records", packs: [true, true, true, true] },
   { module: "Fees & invoicing", packs: [true, false, true, true] },
   { module: "M-Pesa reconciliation", packs: [true, false, true, true] },
   { module: "Attendance register", packs: [false, true, true, true] },
   { module: "Timetable by academic year", packs: [false, true, true, true] },
-  { module: "Parent portal", packs: [false, false, true, true] },
+  { module: "Parent/Guardian portal", packs: [false, false, true, true] },
   { module: "School messaging", packs: [false, false, true, true] },
-  { module: "Capitation", packs: [false, false, true, true] },
+  { module: "GovernmentCapitation", packs: [false, false, true, true] },
   { module: "Audit log & RBAC", packs: [true, true, true, true] },
   { module: "Named support contact", packs: [false, false, false, true] },
 ] as const;

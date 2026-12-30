@@ -15,7 +15,8 @@ const staff = [
   { email: "admin@kianda.ac.ke", firstName: "Amina", lastName: "Wanjiku", phone: "+254700000001", role: "TENANT_ADMIN" as const, isSuperAdmin: false },
   { email: "bursar@kianda.ac.ke", firstName: "Peter", lastName: "Otieno", phone: "+254700000002", role: "BURSAR" as const, isSuperAdmin: false },
   { email: "teacher@kianda.ac.ke", firstName: "Grace", lastName: "Njeri", phone: "+254700000003", role: "TEACHER" as const, isSuperAdmin: false },
-  { email: "super@shule.app", firstName: "Platform", lastName: "Admin", phone: "+254700000004", role: null, isSuperAdmin: true },
+  { email: "admin@macrobay.app", firstName: "General", lastName: "Administrator", phone: "+254700000005", role: null, isSuperAdmin: true },
+  { email: "super@macrobay.app", firstName: "Platform", lastName: "Admin", phone: "+254700000004", role: null, isSuperAdmin: true },
 ];
 
 const guardians = [
@@ -78,7 +79,9 @@ async function main() {
         firstName: person.firstName,
         lastName: person.lastName,
         phone: person.phone,
+        passwordHash,
         status: "active",
+        isSuperAdmin: person.isSuperAdmin,
       },
       create: {
         email: person.email,
@@ -256,7 +259,7 @@ async function main() {
   const adminId = staffIds.get("admin@kianda.ac.ke");
   const bursarId = staffIds.get("bursar@kianda.ac.ke");
   const teacherId = staffIds.get("teacher@kianda.ac.ke");
-  const superId = staffIds.get("super@shule.app");
+  const superId = staffIds.get("super@macrobay.app");
   const grade2Id = classes.get("Grade 2") ?? null;
   const amani = await prisma.student.findUnique({
     where: { tenantId_admissionNo: { tenantId: tenant.id, admissionNo: "KIA-2026-001" } },
@@ -824,7 +827,7 @@ async function main() {
     }
   }
 
-  const platformAuthorId = staffIds.get("super@shule.app") ?? null;
+  const platformAuthorId = staffIds.get("super@macrobay.app") ?? null;
   const posts = [
     {
       slug: "version-your-timetable-by-academic-year",

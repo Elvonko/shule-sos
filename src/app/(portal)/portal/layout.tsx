@@ -44,7 +44,7 @@ export default async function PortalLayout({ children }: { children: React.React
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <span className="grid size-9 place-items-center rounded-lg bg-emerald-600 font-bold text-white">
-              S
+              M
             </span>
             <div>
               <p className="text-sm font-semibold text-white">{tenant.name}</p>

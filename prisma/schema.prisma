@@ -1,4 +1,4 @@
-// Shule ERP — multi-tenant school management system.
+// Macrobay ERP — multi-tenant school management system.
 // SQLite is used for local development. Switch the provider and DATABASE_URL
 // to PostgreSQL for production; the models are written to be portable.
 
@@ -36,6 +36,9 @@ model Tenant {
   invoices                Invoice[]
   payments                Payment[]
   mpesaTransactions       MpesaTransaction[]
+  mpesaStkRequests        MpesaStkRequest[]
+  paymentReversals        PaymentReversal[]
+  features                TenantFeature[]
   guardianInvites         GuardianInvite[]
   messages                Message[]
   messageReads            MessageRead[]
@@ -50,6 +53,20 @@ model Tenant {
   auditLogs               AuditLog[]
 
   @@index([status])
+}
+
+model TenantFeature {
+  id        String   @id @default(cuid())
+  tenantId  String
+  feature   String
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, feature])
+  @@index([tenantId, enabled])
 }
 
 model User {
@@ -352,6 +369,7 @@ model Payment {
   invoice          Invoice?          @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   receivedBy       User?             @relation(fields: [receivedByUserId], references: [id], onDelete: SetNull)
   mpesaTransaction MpesaTransaction?
+  reversals        PaymentReversal[]
 
   @@unique([tenantId, receiptNo])
   @@index([tenantId, studentId])
@@ -360,23 +378,29 @@ model Payment {
 }
 
 model MpesaTransaction {
-  id               String    @id @default(cuid())
-  tenantId         String
-  transId          String
-  amountCents      Int
-  currency         String    @default("KES")
-  accountReference String?
-  msisdn           String?
-  transTime        String?
-  status           String    @default("UNMATCHED")
-  matchNote        String?
-  ignoreReason     String?
-  paymentId        String?   @unique
-  matchedByUserId  String?
-  matchedAt        DateTime?
-  rawPayload       String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  id                String    @id @default(cuid())
+  tenantId          String
+  transId           String
+  amountCents       Int
+  currency          String    @default("KES")
+  accountReference  String?
+  msisdn            String?
+  transTime         String?
+  status            String    @default("UNMATCHED")
+  matchNote         String?
+  ignoreReason      String?
+  providerStatus    String?
+  checkoutRequestId String?
+  merchantRequestId String?
+  retryCount        Int       @default(0)
+  nextRetryAt       DateTime?
+  processingError   String?
+  paymentId         String?   @unique
+  matchedByUserId   String?
+  matchedAt         DateTime?
+  rawPayload        String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   payment   Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
@@ -384,6 +408,48 @@ model MpesaTransaction {
 
   @@unique([tenantId, transId])
   @@index([tenantId, status, createdAt])
+}
+
+model MpesaStkRequest {
+  id                String   @id @default(cuid())
+  tenantId          String
+  studentId         String
+  invoiceId         String
+  checkoutRequestId String   @unique
+  merchantRequestId String   @unique
+  amountCents       Int
+  phone             String
+  accountReference  String
+  status            String   @default("PENDING")
+  resultCode        Int?
+  resultDescription String?
+  rawResponse       String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status, createdAt])
+  @@index([studentId, invoiceId])
+}
+
+model PaymentReversal {
+  id               String   @id @default(cuid())
+  tenantId         String
+  paymentId        String
+  mpesaTransId     String?
+  amountCents      Int
+  currency         String
+  reason           String
+  reversedByUserId String?
+  reversedAt       DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentId])
+  @@index([tenantId, reversedAt])
 }
 
 model CapitationRate {

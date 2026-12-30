@@ -72,7 +72,7 @@ export async function requestDemoAction(
       },
     });
   } catch {
-    return { error: "We could not save your request. Please email hello@shule.app." };
+    return { error: "We could not save your request. Please email elvinobongot@gmail.com" };
   }
 
   return { saved: true };

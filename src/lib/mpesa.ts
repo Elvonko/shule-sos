@@ -7,6 +7,9 @@ export type NormalizedMpesaPayment = {
   msisdn: string | null;
   transTime: string | null;
   rawPayload: string;
+  checkoutRequestId: string | null;
+  merchantRequestId: string | null;
+  providerStatus: string;
 };
 
 export type MpesaNormalization =
@@ -52,9 +55,14 @@ export function normalizeMpesaCallback(payload: unknown): MpesaNormalization {
   const root = payload as Record<string, unknown>;
 
   // C2B paybill / buy-goods confirmation.
-  if (root.TransID !== undefined) {
-    const transId = asString(root.TransID);
-    const amountCents = toCents(root.TransAmount);
+  const receiptValue =
+    root.TransID ?? root.TransactionID ?? root.TransactionId ??
+    root.ReceiptNo ?? root.receiptNo ?? root.MpesaReceiptNumber;
+  if (receiptValue !== undefined) {
+    const transId = asString(receiptValue);
+    const amountCents = toCents(
+      root.TransAmount ?? root.Amount ?? root.amount ?? root.PaidIn,
+    );
     if (!transId || !amountCents) {
       return { kind: "invalid", reason: "C2B payload is missing TransID or a valid TransAmount." };
     }
@@ -63,10 +71,17 @@ export function normalizeMpesaCallback(payload: unknown): MpesaNormalization {
       payment: {
         transId,
         amountCents,
-        accountReference: asString(root.BillRefNumber) ?? asString(root.InvoiceNumber),
-        msisdn: asString(root.MSISDN),
-        transTime: asString(root.TransTime),
+        accountReference:
+          asString(root.BillRefNumber) ??
+          asString(root.InvoiceNumber) ??
+          asString(root.AccountReference) ??
+          asString(root.BillReferenceNumber),
+        msisdn: asString(root.MSISDN) ?? asString(root.PhoneNumber),
+        transTime: asString(root.TransTime) ?? asString(root.TransactionDate),
         rawPayload: raw(payload),
+        checkoutRequestId: null,
+        merchantRequestId: null,
+        providerStatus: "COMPLETED",
       },
     };
   }
@@ -103,10 +118,15 @@ export function normalizeMpesaCallback(payload: unknown): MpesaNormalization {
       payment: {
         transId,
         amountCents,
-        accountReference: null,
+        accountReference:
+          asString(values.get("AccountReference")) ??
+          asString(values.get("BillReferenceNumber")),
         msisdn: asString(values.get("PhoneNumber")),
         transTime: asString(values.get("TransactionDate")),
         rawPayload: raw(payload),
+        checkoutRequestId: asString(stk.CheckoutRequestID),
+        merchantRequestId: asString(stk.MerchantRequestID),
+        providerStatus: "COMPLETED",
       },
     };
   }

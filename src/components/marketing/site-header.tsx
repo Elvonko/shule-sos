@@ -24,14 +24,14 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2.5" aria-label={`${APP_NAME} home`}>
           <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-800 text-base font-bold text-white shadow-sm">
-            S
+            M
           </span>
           <span className="leading-tight">
             <span className="block text-sm font-semibold tracking-tight text-slate-900">
               {APP_NAME}
             </span>
             <span className="block text-[11px] font-medium tracking-wide text-slate-500 uppercase">
-              School Operating System
+              School Management ERP
             </span>
           </span>
         </Link>
