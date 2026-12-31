@@ -32,7 +32,7 @@ import { APP_NAME } from "@/lib/brand";
 export const metadata: Metadata = {
   title: "School management system for Kenyan schools",
   description:
-    "Admissions, fees, M-Pesa, attendance, timetables and the parent portal in one secure school management system. School-isolated, audited, built in Nairobi.",
+    "Admissions, finance, M-Pesa, attendance, timetables and the parent portal in one secure school management system. School-isolated, audited, built for schools.",
 };
 
 const modules = [
@@ -46,13 +46,13 @@ const modules = [
     href: "/features#fees",
     icon: Wallet,
     title: "Fees & M-Pesa",
-    body: "Invoices, part-payments, arrears and statements. M-Pesa messages matched to the right learner.",
+    body: "Invoices, part-payments, arrears and statements. M-Pesa transactions matched to the right learner.",
   },
   {
     href: "/features#attendance",
     icon: ClipboardCheck,
     title: "Attendance",
-    body: "One register per class per day, corrected in place. Class and school summaries the same afternoon.",
+    body: "One register per class per day, corrected in place. Class and school summaries at the end of each day.",
   },
   {
     href: "/features#timetable",
@@ -70,17 +70,17 @@ const modules = [
     href: "/features#capitation",
     icon: Landmark,
     title: "Capitation",
-    body: "Government grant rates, tranches and receipts for public schools, kept away from fee balances.",
+    body: "Government grant rates, tranches and receipts for public schools, kept separate from fee balances.",
   },
 ] as const;
 
 const promises = [
-  "Every query scoped by the school resolved from the host, never the request body",
-  "Database-backed sessions, hashed at rest, revocable in one click",
+  "Every request is automatically linked to the right school",
+  "User login sessions are securely stored in the database, protected so passwords and session details cannot be easily read",
   "Role checks on pages and inside every server action",
   "One audit row for every change, with the actor and the school",
   "Rate limits on sign-in, writes and public forms",
-  "Nonce-based CSP, hardened headers and M-Pesa callbacks that are verified",
+  "Extra security measures protect the website from attacks, and all payment notifications from M-Pesa are checked to make sure they are genuine before being accepted.",
 ];
 
 export default async function HomePage() {
@@ -160,14 +160,14 @@ export default async function HomePage() {
         <Container className="py-8">
           <div className="flex flex-col items-start justify-between gap-4 text-sm text-slate-600 sm:flex-row sm:items-center">
             <p className="font-medium text-slate-900">
-              Designed with bursars, deputies and parents — not just developers.
+              Designed with bursars, school deputies and parents — not just developers.
             </p>
             <p className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
               <span>Unlimited staff users</span>
               <span className="hidden size-1 rounded-full bg-slate-300 sm:block" />
-              <span>CBC and 8-4-4 friendly</span>
+              <span>CBC friendly</span>
               <span className="hidden size-1 rounded-full bg-slate-300 sm:block" />
-              <span>Data stays yours</span>
+              <span>Your data is protected and stays yours</span>
             </p>
           </div>
         </Container>
@@ -212,12 +212,10 @@ export default async function HomePage() {
             <div>
               <Eyebrow>Fees that close themselves</Eyebrow>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-900 text-balance sm:text-4xl">
-                The payment is matched. The balance is right. The parent already knows.
+                The payment is automatically matched to the correct student, the school fee balance is accurately updated, and the parent receives an immediate notification confirming the payment and showing the remaining balance.
               </h2>
               <p className="mt-4 text-base leading-relaxed text-slate-600">
-                Record a cash payment at the desk or let an M-Pesa message arrive. The invoice, the
-                statement, the guardian balance and the accounts all move together. Part-payments
-                are normal, not an exception.
+                Whether a parent pays school fees in cash at the school office or through M-Pesa, the system automatically updates the student's invoice, payment statement, parent's outstanding balance, and the school's financial records. Parents can also pay in instalments, and the system keeps track of every partial payment until the full balance is cleared.
               </p>
               <CheckList
                 className="mt-6"
