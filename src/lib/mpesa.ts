@@ -10,6 +10,8 @@ export type NormalizedMpesaPayment = {
   checkoutRequestId: string | null;
   merchantRequestId: string | null;
   providerStatus: string;
+  shortCode: string | null;
+  source: "C2B" | "STK";
 };
 
 export type MpesaNormalization =
@@ -82,6 +84,11 @@ export function normalizeMpesaCallback(payload: unknown): MpesaNormalization {
         checkoutRequestId: null,
         merchantRequestId: null,
         providerStatus: "COMPLETED",
+        shortCode:
+          asString(root.BusinessShortCode) ??
+          asString(root.ShortCode) ??
+          asString(root.PaybillNumber),
+        source: "C2B",
       },
     };
   }
@@ -127,6 +134,10 @@ export function normalizeMpesaCallback(payload: unknown): MpesaNormalization {
         checkoutRequestId: asString(stk.CheckoutRequestID),
         merchantRequestId: asString(stk.MerchantRequestID),
         providerStatus: "COMPLETED",
+        shortCode:
+          asString(stk.BusinessShortCode) ??
+          asString(values.get("BusinessShortCode")),
+        source: "STK",
       },
     };
   }

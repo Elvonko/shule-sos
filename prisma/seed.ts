@@ -59,7 +59,14 @@ async function main() {
 
   const tenant = await prisma.tenant.upsert({
     where: { slug: "kianda" },
-    update: { name: "Kianda School", motto: "In unity, strength", status: "active", schoolCategory: "PUBLIC" },
+    update: {
+      name: "Kianda School",
+      motto: "In unity, strength",
+      status: "active",
+      schoolCategory: "PUBLIC",
+      mpesaEnabled: true,
+      mpesaShortCode: "174379",
+    },
     create: {
       slug: "kianda",
       name: "Kianda School",
@@ -69,6 +76,8 @@ async function main() {
       timezone: "Africa/Nairobi",
       schoolCategory: "PUBLIC",
       status: "active",
+      mpesaEnabled: true,
+      mpesaShortCode: "174379",
     },
   });
 
@@ -103,6 +112,38 @@ async function main() {
       });
     }
   }
+
+  const demoOnboarder = await prisma.onboarder.upsert({
+    where: { email: "sales@macrobay.app" },
+    update: {
+      name: "Macrobay Sales",
+      phone: "+254700000006",
+      defaultCommissionCents: 500000,
+      currency: "KES",
+      status: "active",
+    },
+    create: {
+      code: "MB-DEMO01",
+      name: "Macrobay Sales",
+      email: "sales@macrobay.app",
+      phone: "+254700000006",
+      defaultCommissionCents: 500000,
+      currency: "KES",
+      status: "active",
+    },
+  });
+  await prisma.onboardingCommission.upsert({
+    where: { tenantId: tenant.id },
+    update: { onboarderId: demoOnboarder.id },
+    create: {
+      tenantId: tenant.id,
+      onboarderId: demoOnboarder.id,
+      amountCents: 500000,
+      currency: "KES",
+      status: "PENDING",
+      notes: "Seeded onboarding commission for testing.",
+    },
+  });
 
   const mainCampus = await prisma.campus.upsert({
     where: { tenantId_name: { tenantId: tenant.id, name: "Main Campus" } },

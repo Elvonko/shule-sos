@@ -244,11 +244,36 @@ export async function initiateMpesaStkAction(
   const digits = parsed.data.phone.replace(/\D/g, "");
   const phone = digits.startsWith("254") ? digits : `254${digits.replace(/^0/, "")}`;
   try {
+    const mpesa = await prisma.tenant.findUniqueOrThrow({
+      where: { id: context.tenant.id },
+      select: {
+        mpesaEnabled: true,
+        mpesaShortCode: true,
+        mpesaConsumerKey: true,
+        mpesaConsumerSecret: true,
+        mpesaPasskey: true,
+      },
+    });
+    if (
+      !mpesa.mpesaEnabled ||
+      !mpesa.mpesaShortCode ||
+      !mpesa.mpesaConsumerKey ||
+      !mpesa.mpesaConsumerSecret ||
+      !mpesa.mpesaPasskey
+    ) {
+      return { error: "Configure this school's M-Pesa PayBill settings before initiating STK Push." };
+    }
     const result = await initiateStkPush({
       phone,
       amountCents: parsed.data.amount,
       accountReference: invoice.invoiceNo,
       description: `Fees ${invoice.invoiceNo}`,
+      tenantMpesa: {
+        shortCode: mpesa.mpesaShortCode,
+        consumerKey: mpesa.mpesaConsumerKey,
+        consumerSecret: mpesa.mpesaConsumerSecret,
+        passkey: mpesa.mpesaPasskey,
+      },
     });
     await prisma.mpesaStkRequest.create({
       data: {
@@ -260,6 +285,7 @@ export async function initiateMpesaStkAction(
         amountCents: parsed.data.amount,
         phone,
         accountReference: invoice.invoiceNo,
+        shortCode: mpesa.mpesaShortCode,
       },
     });
     await audit({

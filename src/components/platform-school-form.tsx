@@ -5,7 +5,11 @@ import type { FormState } from "@/lib/forms";
 import { EMPTY_FORM_STATE } from "@/lib/forms";
 import { createSchoolAction } from "@/app/(app)/platform/actions";
 
-export function PlatformSchoolForm() {
+export function PlatformSchoolForm({
+  onboarders,
+}: {
+  onboarders: Array<{ id: string; name: string; code: string; currency: string; defaultCommissionCents: number }>;
+}) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     createSchoolAction,
     EMPTY_FORM_STATE,
@@ -77,6 +81,27 @@ export function PlatformSchoolForm() {
           <input className="input" id="year-end" name="academicYearEnd" type="date" />
         </div>
       </div>
+
+      <fieldset className="space-y-4 border-t border-slate-200 pt-5">
+        <legend className="text-sm font-semibold">Onboarding commission <span className="font-normal text-slate-400">(optional)</span></legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="onboarder-id">Marketer / onboarder</label>
+            <select className="input" id="onboarder-id" name="onboarderId" defaultValue="">
+              <option value="">No onboarder</option>
+              {onboarders.map((onboarder) => (
+                <option key={onboarder.id} value={onboarder.id}>
+                  {onboarder.name} ({onboarder.code})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="commission">Override commission</label>
+            <input className="input" id="commission" name="commission" placeholder="Uses onboarder default" />
+          </div>
+        </div>
+      </fieldset>
 
       <fieldset className="space-y-4 border-t border-slate-200 pt-5">
         <legend className="text-sm font-semibold">First school administrator</legend>

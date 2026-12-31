@@ -144,6 +144,7 @@ async function main() {
     const exceeded = await post({
       TransID: exceededId,
       TransAmount: "999999.00",
+      BusinessShortCode: "174379",
       BillRefNumber: invoice.invoiceNo,
       MSISDN: "254700000003",
       TransTime: "20260112121500",
@@ -158,6 +159,7 @@ async function main() {
     const unmatched = await post({
       TransID: unmatchedId,
       TransAmount: "1.00",
+      BusinessShortCode: "174379",
       BillRefNumber: "NO-SUCH-REFERENCE",
       MSISDN: "254700000002",
       TransTime: "20260112121000",

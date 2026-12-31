@@ -4,7 +4,11 @@ import { useActionState } from "react";
 import type { FormState } from "@/lib/forms";
 import { EMPTY_FORM_STATE } from "@/lib/forms";
 import { SCHOOL_FEATURE_LABELS, type SchoolFeature } from "@/lib/features";
-import { setSchoolFeatureAction, setSchoolStatusAction } from "@/app/(app)/platform/actions";
+import {
+  setCommissionStatusAction,
+  setSchoolFeatureAction,
+  setSchoolStatusAction,
+} from "@/app/(app)/platform/actions";
 
 type SchoolRow = {
   id: string;
@@ -17,6 +21,14 @@ type SchoolRow = {
   schoolCategory: string;
   _count: { students: number; memberships: number };
   features: Record<SchoolFeature, boolean>;
+  onboardingCommission: {
+    id: string;
+    amountCents: number;
+    currency: string;
+    status: string;
+    paidReference: string | null;
+    onboarder: { id: string; name: string; code: string };
+  } | null;
 };
 
 export function PlatformSchoolControls({ school }: { school: SchoolRow }) {
@@ -24,6 +36,8 @@ export function PlatformSchoolControls({ school }: { school: SchoolRow }) {
     useActionState<FormState, FormData>(setSchoolStatusAction, EMPTY_FORM_STATE);
   const [featureState, featureAction, featurePending] =
     useActionState<FormState, FormData>(setSchoolFeatureAction, EMPTY_FORM_STATE);
+  const [commissionState, commissionAction, commissionPending] =
+    useActionState<FormState, FormData>(setCommissionStatusAction, EMPTY_FORM_STATE);
 
   return (
     <article className="card card-pad space-y-5">
@@ -63,6 +77,37 @@ export function PlatformSchoolControls({ school }: { school: SchoolRow }) {
           {statusPending ? "Updating…" : school.status === "active" ? "Suspend school" : "Enable school"}
         </button>
       </form>
+
+      {school.onboardingCommission ? (
+        <fieldset className="space-y-3 border-t border-slate-200 pt-4">
+          <legend className="text-sm font-semibold">Onboarding commission</legend>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div>
+              <p className="font-medium">{school.onboardingCommission.onboarder.name}</p>
+              <p className="text-xs text-slate-500">
+                {school.onboardingCommission.onboarder.code} · {(school.onboardingCommission.amountCents / 100).toFixed(2)} {school.onboardingCommission.currency}
+              </p>
+            </div>
+            <span className="badge bg-slate-100 text-slate-700">{school.onboardingCommission.status}</span>
+          </div>
+          {commissionState.error ? <p className="text-sm text-red-700">{commissionState.error}</p> : null}
+          {commissionState.saved ? <p className="text-sm text-emerald-700">Commission updated.</p> : null}
+          <form action={commissionAction} className="grid gap-2 sm:grid-cols-[150px_1fr_1fr_auto]">
+            <input type="hidden" name="commissionId" value={school.onboardingCommission.id} />
+            <select className="input" name="status" defaultValue={school.onboardingCommission.status}>
+              <option value="PENDING">Pending</option>
+              <option value="PAYABLE">Payable</option>
+              <option value="PAID">Paid</option>
+              <option value="VOID">Void</option>
+            </select>
+            <input className="input" name="paidReference" maxLength={120} defaultValue={school.onboardingCommission.paidReference ?? ""} placeholder="Payment reference" />
+            <input className="input" name="notes" maxLength={500} placeholder="Notes" />
+            <button className="btn btn-secondary" type="submit" disabled={commissionPending}>
+              {commissionPending ? "Saving…" : "Update"}
+            </button>
+          </form>
+        </fieldset>
+      ) : null}
 
       <fieldset className="space-y-3 border-t border-slate-200 pt-4">
         <legend className="text-sm font-semibold">Enabled features</legend>

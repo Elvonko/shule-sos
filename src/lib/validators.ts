@@ -270,6 +270,8 @@ export const createSchoolSchema = z.object({
   adminPassword: z.string().min(12).max(128),
   adminFirstName: z.string().trim().min(1).max(80),
   adminLastName: z.string().trim().min(1).max(80),
+  onboarderId: z.string().trim().optional().default(""),
+  commission: z.union([z.literal("").transform(() => 0), moneyAmount]).optional().default(0),
 }).refine(
   (value) =>
     !value.academicYearStart ||
@@ -287,6 +289,44 @@ export const schoolFeatureSchema = z.object({
   tenantId: z.string().trim().min(1),
   feature: z.enum(["students", "attendance", "timetable", "guardians", "fees", "capitation", "messages"]),
   enabled: z.preprocess((value) => value === "1" || value === true, z.boolean()),
+});
+
+export const schoolMpesaSchema = z.object({
+  enabled: z.preprocess((value) => value === "1" || value === true, z.boolean()),
+  shortCode: z
+    .string()
+    .trim()
+    .regex(/^\d{5,7}$/, "Enter a valid PayBill or BuyGoods number."),
+  consumerKey: z.string().trim().max(200).optional().default(""),
+  consumerSecret: z.string().trim().max(200).optional().default(""),
+  passkey: z.string().trim().max(200).optional().default(""),
+}).refine(
+  (value) => !value.enabled || (
+    value.consumerKey.length > 0 &&
+    value.consumerSecret.length > 0 &&
+    value.passkey.length > 0
+  ),
+  { message: "Consumer key, consumer secret and passkey are required when M-Pesa is enabled.", path: ["passkey"] },
+);
+
+export const createOnboarderSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.email().max(254).transform((value) => value.toLowerCase()),
+  phone: z.string().trim().max(20).optional().default(""),
+  defaultCommission: moneyAmount,
+  currency: z.string().trim().length(3).default("KES").transform((value) => value.toUpperCase()),
+});
+
+export const schoolCommissionSchema = z.object({
+  onboarderId: z.string().trim().optional().default(""),
+  commission: z.union([z.literal("").transform(() => 0), moneyAmount]).optional().default(0),
+});
+
+export const commissionStatusSchema = z.object({
+  commissionId: z.string().trim().min(1),
+  status: z.enum(["PENDING", "PAYABLE", "PAID", "VOID"]),
+  paidReference: z.string().trim().max(120).optional().default(""),
+  notes: z.string().trim().max(500).optional().default(""),
 });
 
 export const guardianInviteSchema = z.object({

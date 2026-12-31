@@ -15,6 +15,7 @@ import {
   CalendarClock,
   BookOpen,
   Building2,
+  Settings,
 } from "lucide-react";
 import type { SchoolFeature } from "@/lib/features";
 
@@ -30,6 +31,7 @@ const items = [
   { href: "/admin/blog", label: "Blog CMS", icon: BookOpen, permission: "blog:read", feature: null },
   { href: "/audit", label: "Audit log", icon: ScrollText, permission: "audit:read", feature: null },
   { href: "/security", label: "Security", icon: ShieldCheck, permission: null, feature: null },
+  { href: "/settings", label: "Settings", icon: Settings, permission: "settings:read", feature: null },
 ] as const;
 
 export function Nav({

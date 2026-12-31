@@ -41,7 +41,29 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await queryStkPush(checkoutRequestId);
+    const mpesa = await prisma.tenant.findUnique({
+      where: { id: pending.tenantId },
+      select: {
+        mpesaShortCode: true,
+        mpesaConsumerKey: true,
+        mpesaConsumerSecret: true,
+        mpesaPasskey: true,
+      },
+    });
+    if (
+      !mpesa?.mpesaShortCode ||
+      !mpesa.mpesaConsumerKey ||
+      !mpesa.mpesaConsumerSecret ||
+      !mpesa.mpesaPasskey
+    ) {
+      return NextResponse.json({ error: "M-Pesa settings are incomplete." }, { status: 503 });
+    }
+    const result = await queryStkPush(checkoutRequestId, {
+      shortCode: mpesa.mpesaShortCode,
+      consumerKey: mpesa.mpesaConsumerKey,
+      consumerSecret: mpesa.mpesaConsumerSecret,
+      passkey: mpesa.mpesaPasskey,
+    });
     const resultCode =
       typeof result.ResultCode === "number"
         ? result.ResultCode

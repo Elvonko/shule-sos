@@ -104,6 +104,15 @@ export async function POST(request: Request) {
       invalid += 1;
       continue;
     }
+    if (
+      normalized.payment.source === "C2B" &&
+      (!tenant.mpesaEnabled ||
+        !tenant.mpesaShortCode ||
+        normalized.payment.shortCode !== tenant.mpesaShortCode)
+    ) {
+      invalid += 1;
+      continue;
+    }
     const result = await ingestMpesaTransaction(tenant.id, tenant.currency, normalized.payment);
     imported += 1;
     if (result.duplicate) duplicates += 1;

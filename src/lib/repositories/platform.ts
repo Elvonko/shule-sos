@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { hashPassword, passwordProblems } from "@/lib/password";
 import { SCHOOL_FEATURES, type SchoolFeature } from "@/lib/features";
+import { randomBytes } from "node:crypto";
 
 export type CreateSchoolInput = {
   name: string;
@@ -18,6 +19,8 @@ export type CreateSchoolInput = {
   adminPassword: string;
   adminFirstName: string;
   adminLastName: string;
+  onboarderId?: string;
+  commissionCents?: number;
 };
 
 export async function listSchools() {
@@ -26,6 +29,7 @@ export async function listSchools() {
       orderBy: { name: "asc" },
       include: {
         _count: { select: { students: true, memberships: true } },
+        onboardingCommission: { include: { onboarder: true } },
       },
     }),
     prisma.tenantFeature.findMany({
@@ -70,6 +74,15 @@ export async function createSchool(input: CreateSchoolInput) {
   const existing = await prisma.tenant.findUnique({ where: { slug }, select: { id: true } });
   if (existing) throw new Error("A school with this subdomain slug already exists.");
 
+  let onboarder = null;
+  if (input.onboarderId) {
+    onboarder = await prisma.onboarder.findFirst({
+      where: { id: input.onboarderId, status: "active" },
+      select: { id: true, currency: true, defaultCommissionCents: true },
+    });
+    if (!onboarder) throw new Error("Onboarder not found or inactive.");
+  }
+
   const email = input.adminEmail.trim().toLowerCase();
   const problems = passwordProblems(input.adminPassword, email);
   if (problems.length > 0) throw new Error(problems[0]);
@@ -96,6 +109,25 @@ export async function createSchool(input: CreateSchoolInput) {
         enabled: true,
       })),
     });
+
+    if (onboarder) {
+      const amountCents =
+        input.commissionCents && input.commissionCents > 0
+          ? input.commissionCents
+          : onboarder.defaultCommissionCents;
+      if (amountCents > 0) {
+        await tx.onboardingCommission.create({
+          data: {
+            tenantId: tenant.id,
+            onboarderId: onboarder.id,
+            amountCents,
+            currency: onboarder.currency,
+            status: "PENDING",
+            notes: "Commission recorded when the school was onboarded.",
+          },
+        });
+      }
+    }
 
     if (input.campusName?.trim()) {
       await tx.campus.create({
@@ -172,4 +204,73 @@ export async function setSchoolFeature(
     create: { tenantId, feature, enabled },
   });
   return { tenantId, feature, enabled };
+}
+
+export type CreateOnboarderInput = {
+  name: string;
+  email: string;
+  phone?: string;
+  defaultCommissionCents: number;
+  currency: string;
+};
+
+export async function listOnboarders() {
+  return prisma.onboarder.findMany({
+    orderBy: { name: "asc" },
+    include: {
+      commissions: {
+        select: {
+          id: true,
+          amountCents: true,
+          currency: true,
+          status: true,
+          tenant: { select: { id: true, name: true, slug: true, status: true } },
+        },
+      },
+    },
+  });
+}
+
+export async function createOnboarder(input: CreateOnboarderInput) {
+  const email = input.email.trim().toLowerCase();
+  const existing = await prisma.onboarder.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+  if (existing) throw new Error("An onboarder with this email already exists.");
+
+  const code = `MB-${randomBytes(4).toString("hex").toUpperCase()}`;
+  return prisma.onboarder.create({
+    data: {
+      code,
+      name: input.name,
+      email,
+      phone: input.phone || null,
+      defaultCommissionCents: input.defaultCommissionCents,
+      currency: input.currency,
+      status: "active",
+    },
+  });
+}
+
+export async function setCommissionStatus(
+  commissionId: string,
+  status: "PENDING" | "PAYABLE" | "PAID" | "VOID",
+  paidReference?: string,
+  notes?: string,
+) {
+  const commission = await prisma.onboardingCommission.findUnique({
+    where: { id: commissionId },
+  });
+  if (!commission) throw new Error("Commission not found.");
+
+  return prisma.onboardingCommission.update({
+    where: { id: commissionId },
+    data: {
+      status,
+      paidAt: status === "PAID" ? new Date() : null,
+      paidReference: status === "PAID" ? paidReference?.trim() || null : null,
+      notes: notes?.trim() || commission.notes,
+    },
+  });
 }

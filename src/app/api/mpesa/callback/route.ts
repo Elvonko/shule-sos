@@ -56,6 +56,8 @@ export async function POST(_request: Request) {
 
   const tenant = await prisma.tenant.findUnique({ where: { slug } });
   if (!tenant || tenant.status !== "active") return reply("Unknown school.", 404);
+  if (!tenant.mpesaEnabled) return reply("M-Pesa is not enabled for this school.", 503);
+  if (!tenant.mpesaShortCode) return reply("M-Pesa PayBill number is not configured.", 503);
 
   let payload: unknown;
   try {
@@ -73,6 +75,31 @@ export async function POST(_request: Request) {
   }
 
   const { payment } = normalized;
+  if (
+    payment.source === "C2B" &&
+    (!payment.shortCode || payment.shortCode !== tenant.mpesaShortCode)
+  ) {
+    return reply("Payment does not belong to this school's PayBill.", 422);
+  }
+  if (
+    payment.source === "STK" &&
+    payment.shortCode &&
+    payment.shortCode !== tenant.mpesaShortCode
+  ) {
+    return reply("Payment does not belong to this school's PayBill.", 422);
+  }
+  if (payment.source === "STK" && payment.checkoutRequestId) {
+    const stkRequest = await prisma.mpesaStkRequest.findUnique({
+      where: { checkoutRequestId: payment.checkoutRequestId },
+      select: { tenantId: true, shortCode: true },
+    });
+    if (stkRequest && stkRequest.tenantId !== tenant.id) {
+      return reply("STK payment belongs to another school.", 422);
+    }
+    if (stkRequest?.shortCode && stkRequest.shortCode !== tenant.mpesaShortCode) {
+      return reply("STK payment does not belong to this school's PayBill.", 422);
+    }
+  }
   try {
     const result = await ingestMpesaTransaction(tenant.id, tenant.currency, payment);
     const transaction = result.transaction;

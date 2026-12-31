@@ -436,6 +436,7 @@ export async function ingestMpesaTransaction(
       msisdn: reconciledInput.msisdn,
       transTime: reconciledInput.transTime,
       rawPayload: reconciledInput.rawPayload,
+      shortCode: reconciledInput.shortCode,
       checkoutRequestId: reconciledInput.checkoutRequestId,
       merchantRequestId: reconciledInput.merchantRequestId,
       providerStatus: reconciledInput.providerStatus,
@@ -732,6 +733,8 @@ export async function retryDueMpesaMatches(limit = 100) {
       checkoutRequestId: transaction.checkoutRequestId,
       merchantRequestId: transaction.merchantRequestId,
       providerStatus: transaction.providerStatus ?? "COMPLETED",
+      shortCode: transaction.shortCode,
+      source: transaction.checkoutRequestId ? "STK" : "C2B",
     };
     try {
       const result = await prisma.$transaction(async (tx) => {

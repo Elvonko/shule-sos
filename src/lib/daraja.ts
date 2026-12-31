@@ -7,11 +7,11 @@ type DarajaConfig = {
   shortCode: string;
 };
 
-function config(): DarajaConfig {
-  const consumerKey = process.env.MPESA_CONSUMER_KEY?.trim();
-  const consumerSecret = process.env.MPESA_CONSUMER_SECRET?.trim();
-  const passkey = process.env.MPESA_PASSKEY?.trim();
-  const shortCode = process.env.MPESA_SHORTCODE?.trim();
+function config(override?: Partial<DarajaConfig>): DarajaConfig {
+  const consumerKey = override?.consumerKey?.trim() || process.env.MPESA_CONSUMER_KEY?.trim();
+  const consumerSecret = override?.consumerSecret?.trim() || process.env.MPESA_CONSUMER_SECRET?.trim();
+  const passkey = override?.passkey?.trim() || process.env.MPESA_PASSKEY?.trim();
+  const shortCode = override?.shortCode?.trim() || process.env.MPESA_SHORTCODE?.trim();
   if (!consumerKey || !consumerSecret || !passkey || !shortCode) {
     throw new Error("M-Pesa Daraja credentials are not configured.");
   }
@@ -33,8 +33,8 @@ async function darajaRequest(url: string, options: RequestInit): Promise<Record<
   return body as Record<string, unknown>;
 }
 
-export async function getDarajaAccessToken(): Promise<string> {
-  const { consumerKey, consumerSecret } = config();
+export async function getDarajaAccessToken(override?: Partial<DarajaConfig>): Promise<string> {
+  const { consumerKey, consumerSecret } = config(override);
   const authorization = Buffer.from(`${consumerKey}:${consumerSecret}`).toString("base64");
   const body = await darajaRequest(
     `${darajaBaseUrl()}/oauth/v1/generate?grant_type=client_credentials`,
@@ -50,9 +50,10 @@ export async function initiateStkPush(input: {
   amountCents: number;
   accountReference: string;
   description: string;
+  tenantMpesa?: Partial<DarajaConfig>;
 }): Promise<{ merchantRequestId: string; checkoutRequestId: string }> {
-  const { passkey, shortCode } = config();
-  const token = await getDarajaAccessToken();
+  const { passkey, shortCode } = config(input.tenantMpesa);
+  const token = await getDarajaAccessToken(input.tenantMpesa);
   const now = new Date();
   const timestamp = [
     now.getUTCFullYear(),
@@ -96,9 +97,12 @@ export async function initiateStkPush(input: {
   return { merchantRequestId, checkoutRequestId };
 }
 
-export async function queryStkPush(checkoutRequestId: string): Promise<Record<string, unknown>> {
-  const { passkey, shortCode } = config();
-  const token = await getDarajaAccessToken();
+export async function queryStkPush(
+  checkoutRequestId: string,
+  override?: Partial<DarajaConfig>,
+): Promise<Record<string, unknown>> {
+  const { passkey, shortCode } = config(override);
+  const token = await getDarajaAccessToken(override);
   const now = new Date();
   const timestamp = [
     now.getUTCFullYear(),

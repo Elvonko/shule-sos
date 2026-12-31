@@ -12,18 +12,23 @@ datasource db {
 }
 
 model Tenant {
-  id             String   @id @default(cuid())
-  slug           String   @unique
-  name           String
-  motto          String?
-  logoUrl        String?
-  country        String   @default("KE")
-  currency       String   @default("KES")
-  timezone       String   @default("Africa/Nairobi")
-  schoolCategory String   @default("PRIVATE") // PUBLIC | PRIVATE
-  status         String   @default("active")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  slug                String   @unique
+  name                String
+  motto               String?
+  logoUrl             String?
+  country             String   @default("KE")
+  currency            String   @default("KES")
+  timezone            String   @default("Africa/Nairobi")
+  schoolCategory      String   @default("PRIVATE") // PUBLIC | PRIVATE
+  mpesaEnabled        Boolean  @default(false)
+  mpesaShortCode      String?
+  mpesaConsumerKey    String?
+  mpesaConsumerSecret String?
+  mpesaPasskey        String?
+  status              String   @default("active")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   memberships             Membership[]
   sessions                Session[]
@@ -39,6 +44,7 @@ model Tenant {
   mpesaStkRequests        MpesaStkRequest[]
   paymentReversals        PaymentReversal[]
   features                TenantFeature[]
+  onboardingCommission    OnboardingCommission?
   guardianInvites         GuardianInvite[]
   messages                Message[]
   messageReads            MessageRead[]
@@ -67,6 +73,46 @@ model TenantFeature {
 
   @@unique([tenantId, feature])
   @@index([tenantId, enabled])
+}
+
+model Onboarder {
+  id                     String   @id @default(cuid())
+  code                   String   @unique
+  name                   String
+  email                  String   @unique
+  phone                  String?
+  defaultCommissionCents Int      @default(0)
+  currency               String   @default("KES")
+  status                 String   @default("active")
+  userId                 String?  @unique
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  user        User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  commissions OnboardingCommission[]
+
+  @@index([status])
+}
+
+model OnboardingCommission {
+  id            String    @id @default(cuid())
+  tenantId      String    @unique
+  onboarderId   String
+  amountCents   Int
+  currency      String    @default("KES")
+  status        String    @default("PENDING")
+  earnedAt      DateTime  @default(now())
+  paidAt        DateTime?
+  paidReference String?
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  onboarder Onboarder @relation(fields: [onboarderId], references: [id], onDelete: Restrict)
+
+  @@index([onboarderId, status])
+  @@index([status, earnedAt])
 }
 
 model User {
@@ -98,6 +144,7 @@ model User {
   blogPosts                       BlogPost[]               @relation("BlogAuthor")
   blogImages                      BlogImage[]              @relation("BlogImageUploader")
   auditLogs                       AuditLog[]
+  onboarderProfile                Onboarder?
 }
 
 model Membership {
@@ -386,6 +433,7 @@ model MpesaTransaction {
   accountReference  String?
   msisdn            String?
   transTime         String?
+  shortCode         String?
   status            String    @default("UNMATCHED")
   matchNote         String?
   ignoreReason      String?
@@ -420,6 +468,7 @@ model MpesaStkRequest {
   amountCents       Int
   phone             String
   accountReference  String
+  shortCode         String?
   status            String   @default("PENDING")
   resultCode        Int?
   resultDescription String?
