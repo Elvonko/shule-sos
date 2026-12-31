@@ -107,7 +107,7 @@ export default async function HomePage() {
           <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
             <div>
               <span className="badge border border-emerald-200 bg-emerald-50 text-emerald-800">
-                Built in Nairobi · M-Pesa native
+                Built for schools · M-Pesa native
               </span>
               <h1 className="mt-5 text-4xl font-semibold tracking-tight text-slate-900 text-balance sm:text-5xl lg:text-6xl">
                 Run the whole school from one secure system.

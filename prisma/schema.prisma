@@ -1,13 +1,12 @@
 // Macrobay ERP — multi-tenant school management system.
-// SQLite is used for local development. Switch the provider and DATABASE_URL
-// to PostgreSQL for production; the models are written to be portable.
+// PostgreSQL is used for local development and production through Neon.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
