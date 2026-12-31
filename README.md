@@ -7,7 +7,7 @@ parent portal with approval-gated messaging, daily class attendance, a weekly cl
 and teacher timetable, and public-school government capitation tracking kept separate
 from parent fees.
 
-The design goal is a Mzizi-class feature set with a stronger security posture:
+The design goal is a full School Management feature set with a stronger security and data privacy:
 tenant identity comes from the host, every query is tenant-scoped, sessions live in
 the database as hashed tokens, every mutation is permission-checked and audited, and
 the app ships a nonce-based CSP and hardened response headers.
